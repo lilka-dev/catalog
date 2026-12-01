@@ -53,6 +53,20 @@ reason is in **My apps**, and only a moderator returns it to the catalog.
 File names: Latin letters, digits, `.`, `_` and `-`. Up to 8 MB per file and
 24 MB per upload.
 
+## My Lilka: install and run on your device
+
+**My Lilka** (top right) installs, runs and removes apps and wallpapers on a Lilka in the same WiFi
+network. On Lilka, turn on Settings → Services → Web, then in the catalog enter `lilka.local` (or the IP
+from Settings → Services → Web → Web access) and click **Connect**. The QR code in Web access opens the
+catalog with the address already filled in.
+
+This site is https and Lilka serves plain http on the local network, so the page can't call it directly.
+It opens Lilka's own `/bridge` page in a small window and talks to it with `postMessage`; Lilka downloads
+the files from the catalog itself. The first time, the catalog shows a combo of 4 buttons to press on
+Lilka (Web access), which pairs this browser. The token stays on Lilka's side of the bridge.
+The protocol is described in [keira docs/webapi.md](https://github.com/lilka-dev/keira/blob/main/docs/webapi.md);
+the code is `site/lilka-device.js`.
+
 ## How it works
 
 ```
@@ -118,6 +132,11 @@ pip install -r requirements.txt
 MIRROR_SECRET=dev-mirror-secret python3 scripts/mirror_api.py --api http://localhost:8787 --out site
 cd site && python3 -m http.server 8000
 ```
+
+To work on the website alone, `python3 scripts/dev_server.py` serves `site/` at
+http://localhost:8000 with catalog data from the live mirror, no API needed. To try My Lilka against it,
+turn on Settings → Services → Web → Developer mode on Lilka: only then does Lilka's bridge accept
+`localhost` pages.
 
 Then open http://localhost:8000 and, so that sign-in and publishing use the
 local API, run this in the browser console:
