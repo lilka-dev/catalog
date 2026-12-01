@@ -43,6 +43,9 @@ const DEVICE_STRINGS = {
     'err-no_answer': 'Лілка не відповіла. Перевірте адресу, WiFi і що Веб увімкнено на Лілці.',
     'err-no_answer-local': 'Лілка не відповіла. Для локального каталогу увімкніть на Лілці Налаштування → Сервіси → Веб → Режим розробника.',
     'err-closed': 'Вікно мосту закрито',
+    'update': 'Оновити до {version}',
+    'update-all': 'Оновити все ({count})',
+    'updating': 'Оновлення {name}…',
     'open-bridge': 'Відкрити вікно Лілки',
     'blocked-hint': 'Браузер не дав відкрити вікно сам. Натисніть кнопку вище, щоб відкрити його.',
   },
@@ -79,12 +82,57 @@ const DEVICE_STRINGS = {
     'err-no_answer': 'Lilka didn\'t answer. Check the address, WiFi, and that Web is on in Lilka\'s settings.',
     'err-no_answer-local': 'Lilka didn\'t answer. For a local catalog turn on Settings → Services → Web → Developer mode on Lilka.',
     'err-closed': 'The bridge window was closed',
+    'update': 'Update to {version}',
+    'update-all': 'Update all ({count})',
+    'updating': 'Updating {name}…',
     'open-bridge': 'Open Lilka window',
     'blocked-hint': "The browser didn't let the page open the window. Click the button above to open it.",
   },
 };
 
 const DEVICE_KEYS = {up: '↑', down: '↓', left: '←', right: '→', a: 'A', c: 'C', d: 'D'};
+
+// Same rules as the API's compareVersions: 1.10 > 1.9 > 1.9-beta. Null when either isn't a dotted version
+function compareDeviceVersions(a, b) {
+  const parse = (v) => {
+    const m = /^v?(\d+(?:\.\d+)*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/i.exec(String(v || ''));
+    return m ? {n: m[1].split('.').map(Number), pre: m[2] ? m[2].split('.') : null} : null;
+  };
+  const x = parse(a);
+  const y = parse(b);
+  if (!x || !y) return null;
+  for (let i = 0; i < Math.max(x.n.length, y.n.length); i++) {
+    const d = (x.n[i] || 0) - (y.n[i] || 0);
+    if (d) return Math.sign(d);
+  }
+  if (!x.pre || !y.pre) return !x.pre && !y.pre ? 0 : x.pre ? -1 : 1;
+  for (let i = 0; i < Math.max(x.pre.length, y.pre.length); i++) {
+    const p = x.pre[i];
+    const q = y.pre[i];
+    if (p === undefined) return -1;
+    if (q === undefined) return 1;
+    const pn = /^\d+$/.test(p);
+    const qn = /^\d+$/.test(q);
+    if (pn && qn && Number(p) !== Number(q)) return Math.sign(Number(p) - Number(q));
+    if (pn !== qn) return pn ? -1 : 1;
+    if (p !== q) return p < q ? -1 : 1;
+  }
+  return 0;
+}
+
+// Newer catalog version for an item installed on Lilka (GET /apps), '' if none or unknown.
+// item is its entry in listing.json
+function availableDeviceUpdate(app, item) {
+  if (!item || !item.version) return '';
+  if (app.version) {
+    const c = compareDeviceVersions(item.version, app.version);
+    return (c === null ? item.version !== app.version : c > 0) ? item.version : '';
+  }
+  // Installed before Lilka recorded versions: newer if the catalog changed after the install.
+  // The margin covers the SD card clock being in local time
+  const updated = Date.parse(String(item.updated || '').replace(' ', 'T') + 'Z') / 1000;
+  return app.installed_at && updated > app.installed_at + 6 * 3600 ? item.version : '';
+}
 
 // Talks to Lilka's /bridge page in a popup
 class LilkaBridgeClient {
@@ -381,8 +429,21 @@ class LilkaDeviceUI {
         body.push(this.el('h4', {}, this.t('installed')));
         const list = this.el('ul', {class: 'lilka-list'});
         if (!this.installed.size) list.append(this.el('li', {class: 'lilka-hint'}, this.t('nothing-installed')));
+        const updates = this.updates || new Map();
+        if (updates.size) {
+          const all = this.el('button', {class: 'lilka-btn primary', type: 'button'}, '⬆ ' + this.t('update-all', {count: updates.size}));
+          all.addEventListener('click', () => this.updateAll());
+          body.push(this.el('div', {class: 'lilka-row'}, all));
+        }
+        if (this.status) body.push(this.el('p', {class: 'lilka-hint'}, this.status));
         for (const app of this.installed.values()) {
           const actions = this.el('span', {class: 'lilka-actions'});
+          const newer = updates.get(app.kind + '/' + app.id);
+          if (newer) {
+            const up = this.el('button', {class: 'lilka-btn primary', type: 'button', title: this.t('update', {version: newer})}, '⬆ ' + newer);
+            up.addEventListener('click', () => this.install(app.kind, app.id, () => {}));
+            actions.append(up);
+          }
           if (app.kind === 'apps') actions.append(this.actionButton(this.t('run'), () => this.run(app.kind, app.id)));
           if (app.kind === 'wallpapers') {
             actions.append(this.actionButton(this.t('wallpaper'), () => this.wallpaper(app.kind, app.id)));
@@ -467,9 +528,34 @@ class LilkaDeviceUI {
   async loadInstalled() {
     const res = await this.client.request('GET', '/apps');
     this.installed.clear();
-    if (res.ok) {
-      for (const app of res.data.apps) this.installed.set(app.kind + '/' + app.id, app);
+    this.updates = new Map();
+    if (!res.ok) return;
+    for (const app of res.data.apps) this.installed.set(app.kind + '/' + app.id, app);
+    // listing.json is already loaded for the list on the page, or fetched once
+    for (const kind of ['apps', 'wallpapers']) {
+      const listing = (await this.repo.loadListing(kind)) || [];
+      for (const app of res.data.apps) {
+        if (app.kind !== kind) continue;
+        const version = availableDeviceUpdate(app, listing.find((i) => i.path === app.id));
+        if (version) this.updates.set(kind + '/' + app.id, version);
+      }
     }
+  }
+
+  async updateAll() {
+    const keys = [...this.updates.keys()];
+    for (const key of keys) {
+      const app = this.installed.get(key);
+      this.error = '';
+      this.status = this.t('updating', {name: app.name || app.id});
+      this.render();
+      await this.install(app.kind, app.id, (text, bad) => {
+        if (bad) this.error = text;
+      });
+      if (this.error) break;
+    }
+    this.status = '';
+    this.render();
   }
 
   pair() {
@@ -578,15 +664,21 @@ class LilkaDeviceUI {
         b.addEventListener('click', () => this.install(type, path, status));
         children.push(b);
       } else {
+        const newer = (this.updates || new Map()).get(type + '/' + path);
+        if (newer) {
+          const up = this.el('button', {class: 'lilka-btn primary', type: 'button'}, '⬆ ' + this.t('update', {version: newer}));
+          up.addEventListener('click', () => this.install(type, path, status));
+          children.push(up);
+        }
         if (type === 'apps') {
-          const run = this.el('button', {class: 'lilka-btn primary', type: 'button'}, '▶ ' + this.t('run'));
+          const run = this.el('button', {class: 'lilka-btn' + (newer ? '' : ' primary'), type: 'button'}, '▶ ' + this.t('run'));
           run.addEventListener('click', () => this.run(type, path, status));
           children.push(run);
         }
         if (type === 'wallpapers') {
           children.push(this.actionButton('🖼 ' + this.t('wallpaper'), () => this.wallpaper(type, path, status)));
         }
-        children.push(this.actionButton('↻ ' + this.t('reinstall'), () => this.install(type, path, status)));
+        if (!newer) children.push(this.actionButton('↻ ' + this.t('reinstall'), () => this.install(type, path, status)));
         children.push(this.actionButton('✕ ' + this.t('remove'), () => this.remove(type, path, manifest.name, status)));
       }
     }
