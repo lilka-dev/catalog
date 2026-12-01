@@ -6,6 +6,7 @@ const DEFAULT_SORT = 'newest';
 
 const UI_STRINGS = {
   uk: {
+    'brand-name': 'Каталог',
     'subtitle': 'Ігри, інструменти та модифікації для DIY-консолі Лілка',
     'tab-apps': 'Додатки',
     'tab-wallpapers': 'Шпалери',
@@ -79,6 +80,7 @@ const UI_STRINGS = {
     'av-info-5': 'Антивірус не дає 100% гарантії — завантажуйте лише ті застосунки, авторам яких довіряєте.',
   },
   en: {
+    'brand-name': 'Catalog',
     'subtitle': 'Games, tools, and modifications for the Lilka DIY console',
     'tab-apps': 'Apps',
     'tab-wallpapers': 'Wallpapers',
@@ -1073,11 +1075,11 @@ class LilkaRepository {
     this.authorItemsKind = this.authorItemsKind && (a.counts || {})[this.authorItemsKind] ? this.authorItemsKind : 'all';
 
     const facts = [];
-    if (a.location) facts.push(`<span class="author-fact">📍 ${this.escapeHtml(a.location)}</span>`);
-    if (a.company) facts.push(`<span class="author-fact">🏢 ${this.escapeHtml(a.company)}</span>`);
+    if (a.location) facts.push(`<span class="author-fact">${this.escapeHtml(a.location)}</span>`);
+    if (a.company) facts.push(`<span class="author-fact">${this.escapeHtml(a.company)}</span>`);
     if (this.safeUrl(a.blog)) {
       const shown = a.blog.replace(/^https?:\/\//i, '').replace(/\/$/, '');
-      facts.push(`<a class="author-fact" href="${this.escapeHtml(a.blog)}" target="_blank" rel="noopener noreferrer nofollow ugc">🔗 ${
+      facts.push(`<a class="author-fact" href="${this.escapeHtml(a.blog)}" target="_blank" rel="noopener noreferrer nofollow ugc">${
           this.escapeHtml(shown)}</a>`);
     }
     const first = this.formatDate(a.first_added);
@@ -1267,7 +1269,8 @@ class LilkaRepository {
 
   createItemCard(manifest, manifestName) {
     const card = document.createElement('div');
-    card.className = 'item-card';
+    // The kind decides how the image is scaled: mods are photos, the rest pixel art
+    card.className = `item-card item-card-${this.currentType}`;
 
     // Build icon path without duplicating type
     const iconPath =
@@ -1340,6 +1343,11 @@ class LilkaRepository {
   // Rating and last update, from listing.json; manifests have neither
   renderCardMeta(entry) {
     const parts = [];
+    // Kind badge, in the colors the on-device catalog uses for LUA, BIN and WP
+    const kind = this.currentType === 'wallpapers' ? ['wp', 'WP'] :
+        this.currentType === 'mods' ? ['mod', 'MOD'] :
+        {lua: ['lua', 'LUA'], binary: ['bin', 'BIN'], archive: ['mod', 'ZIP']}[entry.entry_type];
+    if (kind) parts.push(`<span class="kind-badge kind-${kind[0]}">${kind[1]}</span>`);
     if (entry.rating && entry.rating.count) {
       parts.push(`<span class="card-rating" title="${this.escapeHtml(String(entry.rating.count))}">★ ${
           this.escapeHtml(String(entry.rating.average))} <span class="card-rating-count">(${
@@ -1368,7 +1376,7 @@ class LilkaRepository {
         file.location}`)}" download class="download-btn-small" data-umami-event="${
         event}" data-umami-event-${itemAttr}="${
         this.escapeHtml(itemName)}" data-umami-event-type="${
-        this.escapeHtml(file.type)}">⬇️ Download</a>
+        this.escapeHtml(file.type)}">Download</a>
       </div>`;
   }
 
@@ -1383,21 +1391,21 @@ class LilkaRepository {
       const entryFile = manifest.entryfile;
       html += `
         <div class="modal-section">
-          <h3>📦 Entry File</h3>
+          <h3>Entry File</h3>
           <p><strong>Type:</strong> ${
           this.escapeHtml(entryFile.type || 'N/A')}</p>
           <p><strong>File:</strong> ${this.escapeHtml(entryFile.location)}</p>
           <a href="${this.downloadUrl(`${basePath}/static/${
           entryFile.location}`)}" download class="download-btn" data-umami-event="download-entry-file" data-umami-event-${
           itemAttr}="${
-          this.escapeHtml(manifest.name)}">⬇️ Download Entry File</a>
+          this.escapeHtml(manifest.name)}">Download Entry File</a>
         </div>`;
     }
 
     if (Array.isArray(manifest.files) && manifest.files.length > 0) {
       html += `
         <div class="modal-section">
-          <h3>📁 Additional Files</h3>
+          <h3>Additional Files</h3>
           ${
           manifest.files
               .map(
@@ -1411,7 +1419,7 @@ class LilkaRepository {
     if (this.currentType === 'mods' && Array.isArray(manifest.modfiles)) {
       html += `
         <div class="modal-section">
-          <h3>📦 Mod Files</h3>
+          <h3>Mod Files</h3>
           ${
           manifest.modfiles
               .map(
@@ -1424,12 +1432,12 @@ class LilkaRepository {
     if (manifest.package) {
       html += `
         <div class="modal-section">
-          <h3>📦 Package ZIP</h3>
+          <h3>Package ZIP</h3>
           <p><strong>File:</strong> ${this.escapeHtml(manifest.package)}</p>
           <a href="${this.downloadUrl(`${basePath}/${
           manifest.package}`)}" download class="download-btn" data-umami-event="download-package-zip" data-umami-event-item="${
           this.escapeHtml(manifest.name)}" data-umami-event-category="${
-          this.currentType}">⬇️ Download ZIP</a>
+          this.currentType}">Download ZIP</a>
         </div>`;
     }
 
@@ -1451,10 +1459,10 @@ class LilkaRepository {
 
     const hashRow = (label, hash, display) => `
       <span class="security-hash" title="${label} checksum">
-        🔑 ${label}: <code>${hash ? display : 'N/A'}</code>
+        ${label}: <code>${hash ? display : 'N/A'}</code>
         ${
         hash ? `<button class="copy-hash-btn" data-hash="${hash}" title="Copy ${
-                   label}">📋</button>` :
+                   label}">Copy</button>` :
                ''}
       </span>`;
 
@@ -1487,7 +1495,7 @@ class LilkaRepository {
         sec.files.every(f => !f.av_scan || f.av_scan.status === 'clean');
 
     const overallBadge = !hasAvScan ?
-        '<span class="security-badge security-noav">🔒 Checksums only</span>' :
+        '<span class="security-badge security-noav">Checksums only</span>' :
         allClean ?
         '<span class="security-badge security-clean">✅ All files clean</span>' :
         '<span class="security-badge security-infected">⚠️ Threats detected</span>';
@@ -1509,7 +1517,7 @@ class LilkaRepository {
 
     return `
       <div class="modal-section security-section">
-        <h3>🛡️ Security</h3>
+        <h3>Security</h3>
         <div class="security-header">
           <span class="security-status">${overallBadge}${infoBtn}</span>
           <span class="security-date">Scanned: ${
@@ -1527,7 +1535,7 @@ class LilkaRepository {
     const origin = sources.location && sources.location.origin;
     return `
       <div class="modal-section">
-        <h3>🔗 Sources</h3>
+        <h3>Sources</h3>
         <p><strong>Type:</strong> ${this.escapeHtml(sources.type || 'N/A')}</p>
         ${
         origin ?
@@ -1546,7 +1554,7 @@ class LilkaRepository {
     }
     return `
       <div class="modal-section">
-        <h3>📷 Screenshots</h3>
+        <h3>Screenshots</h3>
         <div class="screenshots-gallery">
           ${
         manifest.screenshots
@@ -1606,7 +1614,7 @@ class LilkaRepository {
                 <div class="modal-actions">
                     ${this.favoriteButton(type, manifestName, 'fav-modal')}
                     <button type="button" class="btn-sm share-link" data-umami-event="share-link"
-                        data-umami-event-item="${this.escapeHtml(manifestName)}">🔗 <span>${
+                        data-umami-event-item="${this.escapeHtml(manifestName)}"><span>${
         this.escapeHtml(this.ui('author-copy'))}</span></button>
                 </div>
             </div>
@@ -1626,11 +1634,11 @@ class LilkaRepository {
         ${this.renderScreenshotsSection(manifest, basePath)}
         ${
         this.renderMarkdownSection(
-            '📝 Description', this.localized(manifest, 'description'),
+            'Description', this.localized(manifest, 'description'),
             manifest, basePath)}
         ${
         this.renderMarkdownSection(
-            '📋 Changelog', this.localized(manifest, 'changelog'),
+            'Changelog', this.localized(manifest, 'changelog'),
             manifest, basePath)}
         <div class="modal-section" data-history hidden></div>
         ${this.renderFilesSection(manifest, basePath)}
@@ -1638,6 +1646,7 @@ class LilkaRepository {
         ${this.renderSourcesSection(manifest)}
     `;
 
+    modal.dataset.kind = this.currentType;
     modal.style.display = 'block';
 
     // Scroll modal content to top
@@ -1714,6 +1723,7 @@ class LilkaRepository {
 
     this.currentLightboxIndex = index;
     lightboxImg.src = this.currentScreenshots[index];
+    lightbox.dataset.kind = this.currentType;
     lightbox.style.display = 'flex';
 
     this.updateLightboxButtons();
@@ -1903,7 +1913,7 @@ class LilkaRepository {
     }
     box.innerHTML = `
         <details class="version-history">
-          <summary><h3>🕘 ${this.escapeHtml(this.ui('history-title', {count: data.versions.length}))}</h3></summary>
+          <summary><h3>${this.escapeHtml(this.ui('history-title', {count: data.versions.length}))}</h3></summary>
           <ol class="version-list">
             ${data.versions.map(v => {
               const changelog = this.localized(v, 'changelog');

@@ -5,8 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Not found · Lilka Apps & Mods</title>
     <!-- GitHub Pages serves this file for any missing path, at any depth: links are absolute -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <link rel="icon" href="/favicon.png" type="image/png">
+    <meta name="color-scheme" content="dark light">
     <link rel="stylesheet" href="/styles.css">
     <style>
         .not-found {
@@ -18,11 +19,18 @@
             gap: 1rem;
             align-items: center;
         }
+        /* Keira 6x13 at 8x: whole pixels only */
         .not-found-code {
-            font-size: 4rem;
-            font-weight: 800;
-            line-height: 1;
-            color: var(--primary-color);
+            font-family: var(--font-6x13);
+            font-size: 104px;
+            line-height: 104px;
+            color: var(--accent-ink);
+        }
+        .not-found h1 {
+            font-family: var(--font-6x13);
+            font-size: 26px;
+            line-height: 40px;
+            font-weight: 400;
         }
         .not-found p {
             color: var(--text-secondary);
@@ -31,11 +39,13 @@
 </head>
 <body>
     <header class="site-header">
+        <span class="corner-flag corner-flag-blue" aria-hidden="true"></span>
+        <span class="corner-flag corner-flag-yellow" aria-hidden="true"></span>
         <div class="container header-bar">
             <a class="brand" href="/">
-                <span class="brand-mark" aria-hidden="true">🎮</span>
+                <img class="brand-mark" src="/lilka-mark-48.png" width="24" height="24" alt="Лілка">
                 <span class="brand-text">
-                    <span class="brand-name">Lilka <span class="brand-name-extra">Apps &amp; Mods</span></span>
+                    <span class="brand-name">Каталог</span>
                 </span>
             </a>
         </div>

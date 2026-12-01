@@ -11,21 +11,25 @@
         host, and never from inline code or attributes. The site therefore has
         no inline event handlers; see the image error listener in script.js.
     -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://cloud.umami.is; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https: data: blob: http://localhost:8787; connect-src 'self' https://lilka-catalog-api.black-ghost-ukraine.workers.dev https://cloud.umami.is https://gateway.umami.is http://localhost:8787; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://cloud.umami.is; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src 'self'; img-src 'self' https: data: blob: http://localhost:8787; connect-src 'self' https://lilka-catalog-api.black-ghost-ukraine.workers.dev https://cloud.umami.is https://gateway.umami.is http://localhost:8787; object-src 'none'; base-uri 'none'; form-action 'none'">
     <!-- lilka-catalog-api base URL; empty keeps sign-in and publishing hidden -->
     <meta name="lilka-api" content="https://lilka-catalog-api.black-ghost-ukraine.workers.dev">
-    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png">
+    <meta name="color-scheme" content="dark light">
     <!-- feed.xml is written by scripts/mirror_api.py -->
     <link rel="alternate" type="application/atom+xml" title="Lilka Apps &amp; Mods" href="feed.xml">
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
     <header class="site-header">
+        <!-- Keira's menu corners: blue top-left, yellow top-right -->
+        <span class="corner-flag corner-flag-blue" aria-hidden="true"></span>
+        <span class="corner-flag corner-flag-yellow" aria-hidden="true"></span>
         <div class="container header-bar">
             <a class="brand" href="./">
-                <span class="brand-mark" aria-hidden="true">🎮</span>
+                <img class="brand-mark" src="lilka-mark-48.png" width="24" height="24" alt="Лілка">
                 <span class="brand-text">
-                    <span class="brand-name">Lilka <span class="brand-name-extra">Apps &amp; Mods</span></span>
+                    <span class="brand-name" data-i18n="brand-name">Catalog</span>
                     <span class="brand-tagline" data-i18n="subtitle">Games, tools, and modifications for the Lilka DIY console</span>
                 </span>
             </a>
@@ -126,10 +130,10 @@
     <footer>
         <div class="container">
             <div class="footer-links">
-                <a href="https://discord.gg/HU68TaKCu6" target="_blank" rel="noopener noreferrer" data-umami-event="footer-link-discord">💬 Discord</a>
-                <a href="https://docs.lilka.dev" target="_blank" rel="noopener noreferrer" data-umami-event="footer-link-docs">📚 Documentation</a>
-                <a href="https://github.com/lilka-dev/catalog" target="_blank" rel="noopener noreferrer" data-umami-event="footer-link-github">🐙 GitHub</a>
-                <a href="feed.xml" data-umami-event="footer-link-feed" title="Atom / RSS">📰 RSS</a>
+                <a href="https://discord.gg/HU68TaKCu6" target="_blank" rel="noopener noreferrer" data-umami-event="footer-link-discord">Discord</a>
+                <a href="https://docs.lilka.dev" target="_blank" rel="noopener noreferrer" data-umami-event="footer-link-docs">Documentation</a>
+                <a href="https://github.com/lilka-dev/catalog" target="_blank" rel="noopener noreferrer" data-umami-event="footer-link-github">GitHub</a>
+                <a href="feed.xml" data-umami-event="footer-link-feed" title="Atom / RSS">RSS</a>
             </div>
             <p class="footer-copyright">© 2026 Lilka Project</p>
         </div>
