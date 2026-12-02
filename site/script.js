@@ -182,6 +182,9 @@ class LilkaRepository {
     // community.js is optional: without it the catalog stays read-only
     this.community =
         typeof CommunityUI !== 'undefined' ? new CommunityUI(this) : null;
+    // lilka-device.js is optional too: "My Lilka" installs and runs items on a Lilka nearby
+    this.device =
+        typeof LilkaDeviceUI !== 'undefined' ? new LilkaDeviceUI(this) : null;
     this.init();
   }
 
@@ -247,6 +250,7 @@ class LilkaRepository {
   // Re-render currently visible content using the selected language
   refreshLocalizedContent() {
     if (this.community) this.community.renderAccount();
+    if (this.device) this.device.render();
     if (this.isCommunityView(this.currentType)) {
       this.community.refresh();
     } else if (this.currentType === 'authors') {
@@ -1703,6 +1707,9 @@ class LilkaRepository {
     if (this.community) {
       this.community.mountRating(modalBody, type, manifestName, this.listingEntry(type, manifestName));
     }
+
+    // Install / run on a connected Lilka (lilka-device.js)
+    if (this.device) this.device.mountItem(modalBody, type, manifestName, manifest);
 
     // Copy-hash buttons
     modalBody.querySelectorAll('.copy-hash-btn').forEach(btn => {

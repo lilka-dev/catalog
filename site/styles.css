@@ -2953,3 +2953,136 @@ pre.diff span {
 .log-filter {
     margin-top: 0.75rem;
 }
+
+/* My Lilka (lilka-device.js) */
+.lilka-device-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    height: 36px;
+    padding: 0 0.85rem;
+    border: 1px solid var(--border-solid);
+    border-radius: var(--radius-xs);
+    background: var(--surface);
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.lilka-device-btn:hover,
+.lilka-device-btn[aria-expanded="true"] {
+    border-color: var(--primary-color);
+}
+
+.lilka-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text-muted);
+}
+
+.lilka-dot.half { background: var(--warning); }
+.lilka-dot.on { background: var(--success); }
+
+.lilka-panel {
+    position: absolute;
+    right: max(1rem, calc((100vw - 1200px) / 2));
+    top: 100%;
+    z-index: 50;
+    width: min(380px, calc(100vw - 2rem));
+    max-height: 75vh;
+    overflow: auto;
+    padding: 1rem 1.1rem;
+    background: var(--surface);
+    border: 1px solid var(--border-solid);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-lg);
+}
+
+.site-header { position: relative; }
+
+.lilka-panel[hidden] { display: none; }
+.lilka-panel h3 { margin: 0 0 0.6rem; font-size: 1rem; }
+.lilka-panel h4 { margin: 0.9rem 0 0.4rem; font-size: 0.85rem; color: var(--text-secondary); }
+.lilka-panel p { margin: 0.4rem 0; font-size: 0.85rem; }
+
+.lilka-field { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; color: var(--text-secondary); }
+.lilka-field input {
+    font: inherit;
+    font-size: 0.9rem;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--border-solid);
+    border-radius: var(--radius-xs);
+    background: var(--background-alt);
+    color: var(--text-primary);
+}
+
+.lilka-hint { color: var(--text-muted); font-size: 0.78rem !important; }
+.lilka-error { color: var(--error); }
+.lilka-device { color: var(--text-secondary); overflow-wrap: anywhere; }
+.lilka-row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.6rem; }
+
+.lilka-btn {
+    padding: 0.4rem 0.75rem;
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 500;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border-solid);
+    background: var(--surface);
+    color: var(--text-primary);
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.lilka-btn:hover { border-color: var(--primary-color); color: var(--primary-color); }
+.lilka-btn.primary { background: var(--primary-dark); border-color: var(--primary-dark); color: #fff; }
+.lilka-btn.primary:hover { background: var(--primary-hover); color: #fff; }
+.lilka-btn:disabled { opacity: 0.5; cursor: default; }
+
+.lilka-list { list-style: none; margin: 0; padding: 0; }
+.lilka-list li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.4rem 0;
+    border-top: 1px solid var(--border);
+    font-size: 0.85rem;
+}
+.lilka-list li:first-child { border-top: 0; }
+.lilka-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lilka-actions { display: flex; gap: 0.3rem; }
+.lilka-actions .lilka-btn { padding: 0.2rem 0.5rem; font-size: 0.75rem; }
+
+.lilka-combo { display: flex; gap: 0.5rem; margin: 0.6rem 0; }
+.lilka-key {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    border-radius: 10px;
+    background: var(--text-primary);
+    color: var(--surface);
+    font-size: 1.4rem;
+    font-weight: 700;
+}
+
+.lilka-item {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0.75rem 0 1rem;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid var(--border-solid);
+    border-radius: var(--radius-sm);
+    background: var(--surface-light);
+}
+
+.lilka-item-label { font-weight: 600; font-size: 0.85rem; margin-right: 0.25rem; }
+.lilka-status { font-size: 0.82rem; color: var(--text-secondary); }
+.lilka-status.bad { color: var(--error); }
