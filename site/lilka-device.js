@@ -377,6 +377,15 @@ class LilkaDeviceUI {
     this.panel = this.el('div', {class: 'lilka-panel', hidden: ''});
     document.querySelector('.site-header').append(this.panel);
     this.render();
+
+    // Esc hides the panel. An open item window is on top, so Esc closes that first (script.js)
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || this.panel.hidden) return;
+      if (document.getElementById('modal')?.style.display === 'block') return;
+      const focused = this.panel.contains(document.activeElement);
+      this.togglePanel(false);
+      if (focused) this.button.focus();
+    });
   }
 
   togglePanel(open) {
