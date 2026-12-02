@@ -37,8 +37,9 @@ const DEVICE_STRINGS = {
     'done': 'Готово',
     'failed': 'Помилка: {reason}',
     'confirm-remove': 'Видалити «{name}» з Лілки?',
-    'connect-first': 'Спершу підключіть Лілку',
+    'resume': 'Коли Лілку буде підключено, «{name}» відкриється знову.',
     'on-lilka': 'На Лілці',
+    'err-bad_address': 'Це не адреса Лілки. Введіть lilka.local або IP, наприклад 192.168.1.58.',
     'err-popup_blocked': 'Браузер заблокував вікно. Дозвольте спливаючі вікна для цього сайту.',
     'err-no_answer': 'Лілка не відповіла. Перевірте адресу, WiFi і що Веб увімкнено на Лілці.',
     'err-no_answer-local': 'Лілка не відповіла. Для локального каталогу увімкніть на Лілці Налаштування → Сервіси → Веб → Режим розробника.',
@@ -76,8 +77,9 @@ const DEVICE_STRINGS = {
     'done': 'Done',
     'failed': 'Failed: {reason}',
     'confirm-remove': 'Remove "{name}" from Lilka?',
-    'connect-first': 'Connect your Lilka first',
+    'resume': 'Once your Lilka is connected, "{name}" opens again.',
     'on-lilka': 'On Lilka',
+    'err-bad_address': "That isn't a Lilka address. Enter lilka.local or an IP like 192.168.1.58.",
     'err-popup_blocked': 'The browser blocked the window. Allow popups for this site.',
     'err-no_answer': 'Lilka didn\'t answer. Check the address, WiFi, and that Web is on in Lilka\'s settings.',
     'err-no_answer-local': 'Lilka didn\'t answer. For a local catalog turn on Settings → Services → Web → Developer mode on Lilka.',
@@ -382,6 +384,8 @@ class LilkaDeviceUI {
     this.panel.hidden = !show;
     this.button.setAttribute('aria-expanded', String(show));
     if (show) this.render();
+    // Closing the panel drops the item window waiting to be reopened
+    else this.resume = null;
   }
 
   render() {
@@ -395,7 +399,9 @@ class LilkaDeviceUI {
     const connected = this.client && this.client.connected();
 
     if (!connected) {
-      const input = this.el('input', {type: 'text', value: this.host, spellcheck: 'false', autocomplete: 'off', 'aria-label': this.t('address')});
+      // A rejected address stays in the field so it can be corrected
+      const value = this.hostDraft === undefined ? this.host : this.hostDraft;
+      const input = this.el('input', {type: 'text', value, spellcheck: 'false', autocomplete: 'off', 'aria-label': this.t('address')});
       const connect = this.el('button', {class: 'lilka-btn primary', type: 'button'}, this.t('connect'));
       connect.disabled = this.state === 'connecting';
       connect.addEventListener('click', () => this.connect(input.value.trim()));
@@ -458,6 +464,10 @@ class LilkaDeviceUI {
       footer.append(this.actionButton(this.t('disconnect'), () => this.disconnect()));
       body.push(footer);
     }
+    if (this.resume) {
+      const {manifest, path} = this.resume;
+      body.push(this.el('p', {class: 'lilka-hint'}, this.t('resume', {name: this.repo.localized(manifest, 'name') || path})));
+    }
     if (this.error) body.push(this.el('p', {class: 'lilka-error'}, this.error));
     this.panel.replaceChildren(...body);
   }
@@ -472,8 +482,16 @@ class LilkaDeviceUI {
   // Device actions
   //==========================================================================
 
-  async connect(host) {
-    if (!LilkaDeviceUI.validHost(host)) return;
+  async connect(typed) {
+    // A pasted URL works too: http://192.168.1.58/bridge → 192.168.1.58
+    const host = typed.replace(/^[a-z]+:\/\//i, '').replace(/\/.*$/, '');
+    if (!LilkaDeviceUI.validHost(host)) {
+      this.hostDraft = typed;
+      this.error = this.t('err-bad_address');
+      this.render();
+      return;
+    }
+    this.hostDraft = undefined;
     this.setHost(host);
     if (this.client) this.client.close();
     this.client = new LilkaBridgeClient(host);
@@ -523,6 +541,13 @@ class LilkaDeviceUI {
     else this.installed.clear();
     this.render();
     this.refreshModal();
+    // Back to the item window that sent the user here to connect
+    if (this.resume && this.ready()) {
+      const {type, path, manifest} = this.resume;
+      this.togglePanel(false);
+      this.repo.showModal(manifest, path, type);
+      if (this.repo.currentType === type) this.repo.updateURL(type, null, path);
+    }
   }
 
   async loadInstalled() {
@@ -652,9 +677,14 @@ class LilkaDeviceUI {
     const children = [this.el('span', {class: 'lilka-item-label'}, '📟 ', this.t('on-lilka'))];
 
     if (!this.ready()) {
+      // The panel is in the header, under the item window: close the window and
+      // reopen it once this browser is paired with a Lilka (afterChange)
       children.push(this.actionButton(this.t('install'), () => {
+        const item = this.modalItem;
+        this.repo.closeModal();
         this.togglePanel(true);
-        status(this.t('connect-first'), true);
+        this.resume = item;
+        this.render();
         window.scrollTo({top: 0, behavior: 'smooth'});
       }));
     } else {
