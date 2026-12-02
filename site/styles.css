@@ -20,8 +20,11 @@
     --line-strong: #838183;
     --ink: #ffffff;
     --ink-muted: #bdbebd;
-    --accent: #ff6920;          /* Keira's selection bar (Orange_red) */
-    --on-accent: #000000;       /* text on the orange bar: 7.3:1 */
+    /* Keira's selection bar (Orange_red #ff6920), deepened for the text on it: black on
+       #ff6920 scores 7.3:1 but only APCA Lc 50 and reads poorly in the thin pixel font.
+       White on #c8400a: 5.0:1, APCA Lc 79 */
+    --accent: #c8400a;
+    --on-accent: #ffffff;
     --accent-ink: #ff6920;      /* orange as text, focus ring, underline */
     --link: #00ffff;            /* Keira prints URLs in cyan */
     --ok: #00ff00;
@@ -1991,7 +1994,7 @@ footer {
 .community-form legend {
     padding: 0 0.5rem;
     font-weight: 700;
-    color: var(--accent);
+    color: var(--accent-ink);
 }
 
 .form-row {
@@ -3039,8 +3042,8 @@ pre.diff span {
 }
 
 .lilka-btn:hover { border-color: var(--primary-color); color: var(--primary-color); }
-.lilka-btn.primary { background: var(--primary-dark); border-color: var(--primary-dark); color: #fff; }
-.lilka-btn.primary:hover { background: var(--primary-hover); color: #fff; }
+.lilka-btn.primary { background: var(--primary-dark); border-color: var(--primary-dark); color: var(--on-accent); }
+.lilka-btn.primary:hover { background: var(--primary-hover); color: var(--on-accent); }
 .lilka-btn:disabled { opacity: 0.5; cursor: default; }
 
 .lilka-list { list-style: none; margin: 0; padding: 0; }
