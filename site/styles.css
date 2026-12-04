@@ -45,7 +45,7 @@
     /* Kind badges, as on the device: LUA, BIN, WP, MOD */
     --kind-lua: #73c2ff;
     --kind-bin: #94fa94;
-    --kind-wp: #ff7d00;
+    --kind-wp: var(--accent);   /* orange fill, so white text, like every orange fill */
     --kind-mod: #d5d2d5;
 
     --font-sans: system-ui, -apple-system, 'Segoe UI', 'Noto Sans', Ubuntu, sans-serif;
@@ -90,8 +90,25 @@
     --transition: 0s;
 }
 
+/* Light: chosen with the header toggle (theme.js sets data-theme), or the
+   system's choice when nothing was chosen */
+:root[data-theme="light"] {
+    color-scheme: light;
+    --page: #f4f4f0;
+    --surface-1: #ffffff;
+    --surface-2: #eaeae4;
+    --line: #d5d2d5;
+    --ink: #000000;
+    --ink-muted: #6a696a;
+    --accent-ink: #b84300;
+    --link: #006d75;
+    --ok: #137a2e;
+    --danger: #c40000;
+    --warn: #7a5f00;
+}
+
 @media (prefers-color-scheme: light) {
-    :root {
+    :root:not([data-theme="dark"]) {
         color-scheme: light;
         --page: #f4f4f0;
         --surface-1: #ffffff;
@@ -315,6 +332,28 @@ body {
 
 .lang-btn:hover {
     background: var(--screen-bar);
+}
+
+/* Light / dark toggle: a half-filled square, white on the black strip */
+.theme-toggle {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--screen-ink);
+    cursor: pointer;
+}
+
+.theme-toggle:hover {
+    background: var(--screen-bar);
+}
+
+.theme-toggle svg {
+    width: 16px;
+    height: 16px;
 }
 
 /* The current language in yellow, as Keira marks data rows */
@@ -1454,7 +1493,7 @@ footer {
 }
 
 .author-count.type-apps { border-color: var(--kind-lua); background: var(--kind-lua); color: #000000; }
-.author-count.type-wallpapers { border-color: var(--kind-wp); background: var(--kind-wp); color: #000000; }
+.author-count.type-wallpapers { border-color: var(--kind-wp); background: var(--kind-wp); color: var(--on-accent); }
 .author-count.type-mods { border-color: var(--kind-mod); background: var(--kind-mod); color: #000000; }
 
 .author-card-foot {
@@ -1662,7 +1701,7 @@ a.author-fact:hover {
 }
 
 .author-item-type.type-apps { background-color: var(--kind-lua); color: #000000; }
-.author-item-type.type-wallpapers { background-color: var(--kind-wp); color: #000000; }
+.author-item-type.type-wallpapers { background-color: var(--kind-wp); color: var(--on-accent); }
 .author-item-type.type-mods { background-color: var(--kind-mod); color: #000000; }
 
 /* Author link on cards & modal */
@@ -2530,12 +2569,23 @@ footer {
     outline-offset: 2px;
 }
 
+/* The card's star sits at the end of its info row, not over the image */
+.item-card .card-foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.item-card .card-foot .card-meta {
+    flex: 1;
+    min-width: 0;
+}
+
 .fav-btn.fav-card {
-    position: absolute;
-    top: 0.75rem;
-    right: 0.75rem;
-    z-index: 1;
-    box-shadow: var(--shadow);
+    flex: none;
+    margin-left: auto;
+    width: 32px;
+    height: 32px;
 }
 
 .list-head {
@@ -2639,7 +2689,7 @@ footer {
 
 .kind-badge.kind-lua { background: var(--kind-lua); }
 .kind-badge.kind-bin { background: var(--kind-bin); }
-.kind-badge.kind-wp { background: var(--kind-wp); }
+.kind-badge.kind-wp { background: var(--kind-wp); color: var(--on-accent); }
 
 .list-toolbar[hidden] {
     display: none;

@@ -18,6 +18,7 @@
     <meta name="color-scheme" content="dark light">
     <!-- feed.xml is written by scripts/mirror_api.py -->
     <link rel="alternate" type="application/atom+xml" title="Lilka Apps &amp; Mods" href="feed.xml">
+    <script src="theme.js"></script>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -37,6 +38,10 @@
                 <!-- My apps and Moderation live in the account menu (community.js) -->
                 <button class="tab-button community-tab publish-btn" data-type="share" data-i18n="tab-share" hidden>Publish</button>
                 <div class="account" id="account" hidden></div>
+                <button type="button" class="theme-toggle" id="themeToggle" data-i18n-title="theme-toggle"
+                        data-i18n-aria-label="theme-toggle" title="Light or dark theme" aria-label="Light or dark theme">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"/><path d="M2 2h12L2 14z" fill="currentColor"/></svg>
+                </button>
                 <div class="lang-switcher" id="langSwitcher" role="group" aria-label="Language">
                     <button class="lang-btn" data-lang="uk" title="Українська">УКР</button>
                     <button class="lang-btn" data-lang="en" title="English">ENG</button>

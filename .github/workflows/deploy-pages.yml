@@ -62,7 +62,7 @@ jobs:
       - name: Copy static site files
         if: steps.mirror.outputs.changed != 'false'
         run: |
-          cp site/index.html site/404.html site/styles.css site/script.js site/community.js site/lilka-device.js site/favicon.png site/lilka-mark-48.png build/
+          cp site/index.html site/404.html site/styles.css site/script.js site/community.js site/lilka-device.js site/theme.js site/favicon.png site/lilka-mark-48.png build/
           # Keira's bitmap fonts, self-hosted (the CSP allows fonts from this site only)
           cp -r site/fonts build/
           # The CSP lets a local copy of the site talk to `wrangler dev`; the live site has no use for that

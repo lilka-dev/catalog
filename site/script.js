@@ -72,6 +72,32 @@ const UI_STRINGS = {
     'kind-one-apps': 'Додаток',
     'kind-one-wallpapers': 'Шпалери',
     'kind-one-mods': 'Мод',
+    'theme-toggle': 'Світла або темна тема',
+    'item-entry-file': 'Основний файл',
+    'item-extra-files': 'Додаткові файли',
+    'item-mod-files': 'Файли мода',
+    'item-package': 'Архів ZIP',
+    'item-type': 'Тип',
+    'item-file': 'Файл',
+    'item-unknown': 'Невідомо',
+    'item-na': 'н/д',
+    'item-download': 'Завантажити',
+    'item-download-entry': 'Завантажити файл',
+    'item-download-zip': 'Завантажити ZIP',
+    'item-security': 'Безпека',
+    'item-clean': 'Чисто',
+    'item-all-clean': 'Усі файли чисті',
+    'item-threats': 'Знайдено загрози',
+    'item-checksums-only': 'Лише контрольні суми',
+    'item-scanned': 'Перевірено: {date}',
+    'item-checksum': 'Контрольна сума {name}',
+    'item-copy': 'Копіювати',
+    'item-copy-title': 'Копіювати {name}',
+    'item-sources': 'Вихідний код',
+    'item-repository': 'Репозиторій',
+    'item-screenshots': 'Знімки екрана',
+    'item-description': 'Опис',
+    'item-changelog': 'Зміни',
     'av-info-title': 'Як ми перевіряємо файли',
     'av-info-1': 'Кожен файл для завантаження (включно з package.zip) перевіряється антивірусом ClamAV у GitHub Actions одразу після завантаження в каталог, ще до публікації.',
     'av-info-2': 'Перед скануванням бази сигнатур оновлюються до найновіших (freshclam).',
@@ -146,6 +172,32 @@ const UI_STRINGS = {
     'kind-one-apps': 'App',
     'kind-one-wallpapers': 'Wallpaper',
     'kind-one-mods': 'Mod',
+    'theme-toggle': 'Light or dark theme',
+    'item-entry-file': 'Entry file',
+    'item-extra-files': 'Additional files',
+    'item-mod-files': 'Mod files',
+    'item-package': 'ZIP package',
+    'item-type': 'Type',
+    'item-file': 'File',
+    'item-unknown': 'Unknown',
+    'item-na': 'N/A',
+    'item-download': 'Download',
+    'item-download-entry': 'Download file',
+    'item-download-zip': 'Download ZIP',
+    'item-security': 'Security',
+    'item-clean': 'Clean',
+    'item-all-clean': 'All files clean',
+    'item-threats': 'Threats detected',
+    'item-checksums-only': 'Checksums only',
+    'item-scanned': 'Scanned: {date}',
+    'item-checksum': '{name} checksum',
+    'item-copy': 'Copy',
+    'item-copy-title': 'Copy {name}',
+    'item-sources': 'Source code',
+    'item-repository': 'Repository',
+    'item-screenshots': 'Screenshots',
+    'item-description': 'Description',
+    'item-changelog': 'Changelog',
     'av-info-title': 'How we check files',
     'av-info-1': 'Every downloadable file (including package.zip) is scanned with the ClamAV antivirus in GitHub Actions right after it is uploaded, before it is published.',
     'av-info-2': 'Virus signature databases are updated to the latest version (freshclam) right before scanning.',
@@ -685,6 +737,23 @@ class LilkaRepository {
   }
 
   setupEventListeners() {
+    // Light / dark: flips what is shown now and remembers it (theme.js applies it on the next visit)
+    const themeToggle = document.getElementById('themeToggle');
+    if (themeToggle) {
+      themeToggle.addEventListener('click', () => {
+        const root = document.documentElement;
+        const current = root.dataset.theme ||
+            (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        const next = current === 'light' ? 'dark' : 'light';
+        root.dataset.theme = next;
+        try {
+          localStorage.setItem('lilka-theme', next);
+        } catch (e) {
+          // Storage blocked: the choice lasts until the page is closed
+        }
+      });
+    }
+
     // Language switcher
     document.querySelectorAll('.lang-btn').forEach(button => {
       button.addEventListener('click', (e) => {
@@ -1289,7 +1358,6 @@ class LilkaRepository {
                 this.escapeHtml(
                     cardName)}" class="icon" data-hide-broken>` :
             ''}
-            ${this.favoriteButton(this.currentType, manifestName, 'fav-card')}
             <h3>${this.escapeHtml(cardName)}</h3>
             <div class="author"><a href="?type=authors&author=${
         encodeURIComponent(
@@ -1297,7 +1365,10 @@ class LilkaRepository {
         this.escapeHtml(
             manifest.author)}">${this.escapeHtml(manifest.author)}</a></div>
             <div class="short-desc">${this.escapeHtml(cardShortDesc)}</div>
-            ${this.renderCardMeta(manifest)}
+            <div class="card-foot">
+              ${this.renderCardMeta(manifest)}
+              ${this.favoriteButton(this.currentType, manifestName, 'fav-card')}
+            </div>
         `;
 
     // Author link click — navigate to authors page
@@ -1374,13 +1445,13 @@ class LilkaRepository {
     if (!file || !file.location) return '';
     return `
       <div class="file-item">
-        <p><strong>${this.escapeHtml(file.type || 'Unknown')}:</strong> ${
+        <p><strong>${this.escapeHtml(file.type || this.ui('item-unknown'))}:</strong> ${
         this.escapeHtml(file.location)}</p>
         <a href="${this.downloadUrl(`${basePath}/static/${
         file.location}`)}" download class="download-btn-small" data-umami-event="${
         event}" data-umami-event-${itemAttr}="${
         this.escapeHtml(itemName)}" data-umami-event-type="${
-        this.escapeHtml(file.type)}">Download</a>
+        this.escapeHtml(file.type)}">${this.escapeHtml(this.ui('item-download'))}</a>
       </div>`;
   }
 
@@ -1395,21 +1466,21 @@ class LilkaRepository {
       const entryFile = manifest.entryfile;
       html += `
         <div class="modal-section">
-          <h3>Entry File</h3>
-          <p><strong>Type:</strong> ${
-          this.escapeHtml(entryFile.type || 'N/A')}</p>
-          <p><strong>File:</strong> ${this.escapeHtml(entryFile.location)}</p>
+          <h3>${this.escapeHtml(this.ui('item-entry-file'))}</h3>
+          <p><strong>${this.escapeHtml(this.ui('item-type'))}:</strong> ${
+          this.escapeHtml(entryFile.type || this.ui('item-na'))}</p>
+          <p><strong>${this.escapeHtml(this.ui('item-file'))}:</strong> ${this.escapeHtml(entryFile.location)}</p>
           <a href="${this.downloadUrl(`${basePath}/static/${
           entryFile.location}`)}" download class="download-btn" data-umami-event="download-entry-file" data-umami-event-${
           itemAttr}="${
-          this.escapeHtml(manifest.name)}">Download Entry File</a>
+          this.escapeHtml(manifest.name)}">${this.escapeHtml(this.ui('item-download-entry'))}</a>
         </div>`;
     }
 
     if (Array.isArray(manifest.files) && manifest.files.length > 0) {
       html += `
         <div class="modal-section">
-          <h3>Additional Files</h3>
+          <h3>${this.escapeHtml(this.ui('item-extra-files'))}</h3>
           ${
           manifest.files
               .map(
@@ -1423,7 +1494,7 @@ class LilkaRepository {
     if (this.currentType === 'mods' && Array.isArray(manifest.modfiles)) {
       html += `
         <div class="modal-section">
-          <h3>Mod Files</h3>
+          <h3>${this.escapeHtml(this.ui('item-mod-files'))}</h3>
           ${
           manifest.modfiles
               .map(
@@ -1436,12 +1507,12 @@ class LilkaRepository {
     if (manifest.package) {
       html += `
         <div class="modal-section">
-          <h3>Package ZIP</h3>
-          <p><strong>File:</strong> ${this.escapeHtml(manifest.package)}</p>
+          <h3>${this.escapeHtml(this.ui('item-package'))}</h3>
+          <p><strong>${this.escapeHtml(this.ui('item-file'))}:</strong> ${this.escapeHtml(manifest.package)}</p>
           <a href="${this.downloadUrl(`${basePath}/${
           manifest.package}`)}" download class="download-btn" data-umami-event="download-package-zip" data-umami-event-item="${
           this.escapeHtml(manifest.name)}" data-umami-event-category="${
-          this.currentType}">Download ZIP</a>
+          this.currentType}">${this.escapeHtml(this.ui('item-download-zip'))}</a>
         </div>`;
     }
 
@@ -1455,18 +1526,18 @@ class LilkaRepository {
           f.av_scan.status === 'infected'      ? 'security-infected' :
                                                  'security-noav';
       const label = f.av_scan.status === 'clean' ?
-          '✅ Clean' :
-          (f.av_scan.status === 'infected' ? '❌ ' : '') +
-              this.escapeHtml(f.av_scan.detail);
+          this.escapeHtml(this.ui('item-clean')) :
+          this.escapeHtml(f.av_scan.detail);
       avBadge = `<span class="security-badge-sm ${cls}">${label}</span>`;
     }
 
     const hashRow = (label, hash, display) => `
-      <span class="security-hash" title="${label} checksum">
-        ${label}: <code>${hash ? display : 'N/A'}</code>
+      <span class="security-hash" title="${this.escapeHtml(this.ui('item-checksum', {name: label}))}">
+        ${label}: <code>${hash ? display : this.escapeHtml(this.ui('item-na'))}</code>
         ${
-        hash ? `<button class="copy-hash-btn" data-hash="${hash}" title="Copy ${
-                   label}">Copy</button>` :
+        hash ? `<button class="copy-hash-btn" data-hash="${hash}" title="${
+                   this.escapeHtml(this.ui('item-copy-title', {name: label}))}">${
+                   this.escapeHtml(this.ui('item-copy'))}</button>` :
                ''}
       </span>`;
 
@@ -1493,16 +1564,16 @@ class LilkaRepository {
     if (!sec || !sec.files || sec.files.length === 0) return '';
 
     const scanDate =
-        sec.scan_date ? new Date(sec.scan_date).toLocaleString() : 'N/A';
+        sec.scan_date ? new Date(sec.scan_date).toLocaleString() : this.ui('item-na');
     const hasAvScan = sec.clamav_available && sec.files.some(f => f.av_scan);
     const allClean =
         sec.files.every(f => !f.av_scan || f.av_scan.status === 'clean');
 
     const overallBadge = !hasAvScan ?
-        '<span class="security-badge security-noav">Checksums only</span>' :
+        `<span class="security-badge security-noav">${this.escapeHtml(this.ui('item-checksums-only'))}</span>` :
         allClean ?
-        '<span class="security-badge security-clean">✅ All files clean</span>' :
-        '<span class="security-badge security-infected">⚠️ Threats detected</span>';
+        `<span class="security-badge security-clean">${this.escapeHtml(this.ui('item-all-clean'))}</span>` :
+        `<span class="security-badge security-infected">${this.escapeHtml(this.ui('item-threats'))}</span>`;
 
     const t = UI_STRINGS[this.currentLang] || UI_STRINGS[this.defaultLanguage];
     const infoBtn = hasAvScan ?
@@ -1521,11 +1592,11 @@ class LilkaRepository {
 
     return `
       <div class="modal-section security-section">
-        <h3>Security</h3>
+        <h3>${this.escapeHtml(this.ui('item-security'))}</h3>
         <div class="security-header">
           <span class="security-status">${overallBadge}${infoBtn}</span>
-          <span class="security-date">Scanned: ${
-        this.escapeHtml(scanDate)}</span>
+          <span class="security-date">${
+        this.escapeHtml(this.ui('item-scanned', {date: scanDate}))}</span>
         </div>${infoPanel}
         <div class="security-files">
           ${sec.files.map(f => this.renderSecurityFile(f)).join('')}
@@ -1539,13 +1610,13 @@ class LilkaRepository {
     const origin = sources.location && sources.location.origin;
     return `
       <div class="modal-section">
-        <h3>Sources</h3>
-        <p><strong>Type:</strong> ${this.escapeHtml(sources.type || 'N/A')}</p>
+        <h3>${this.escapeHtml(this.ui('item-sources'))}</h3>
+        <p><strong>${this.escapeHtml(this.ui('item-type'))}:</strong> ${this.escapeHtml(sources.type || this.ui('item-na'))}</p>
         ${
         origin ?
-            `<p><strong>Repository:</strong> <a href="${
+            `<p><strong>${this.escapeHtml(this.ui('item-repository'))}:</strong> <a href="${
                 this.escapeHtml(
-                    origin)}" target="_blank" style="color: var(--primary-color);">${
+                    origin)}" target="_blank">${
                 this.escapeHtml(origin)}</a></p>` :
             ''}
       </div>`;
@@ -1558,7 +1629,7 @@ class LilkaRepository {
     }
     return `
       <div class="modal-section">
-        <h3>Screenshots</h3>
+        <h3>${this.escapeHtml(this.ui('item-screenshots'))}</h3>
         <div class="screenshots-gallery">
           ${
         manifest.screenshots
@@ -1638,11 +1709,11 @@ class LilkaRepository {
         ${this.renderScreenshotsSection(manifest, basePath)}
         ${
         this.renderMarkdownSection(
-            'Description', this.localized(manifest, 'description'),
+            this.escapeHtml(this.ui('item-description')), this.localized(manifest, 'description'),
             manifest, basePath)}
         ${
         this.renderMarkdownSection(
-            'Changelog', this.localized(manifest, 'changelog'),
+            this.escapeHtml(this.ui('item-changelog')), this.localized(manifest, 'changelog'),
             manifest, basePath)}
         <div class="modal-section" data-history hidden></div>
         ${this.renderFilesSection(manifest, basePath)}

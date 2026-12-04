@@ -140,7 +140,8 @@ def share_page(site, folder, entry, doc):
     <meta name="twitter:card" content="{card}">
     <link rel="canonical" href="{escape(url)}">
     <meta http-equiv="refresh" content="0; url={escape(target)}">
-    <style>body{{font-family:system-ui,sans-serif;margin:3rem 1rem;text-align:center;color:#1d1d1f;background:#f5f5f7}}a{{color:#0066cc}}</style>
+    <meta name="color-scheme" content="dark light">
+    <style>body{{font-family:system-ui,sans-serif;margin:3rem 1rem;text-align:center;color:#fff;background:#000}}a{{color:#0ff}}@media (prefers-color-scheme:light){{body{{color:#000;background:#f4f4f0}}a{{color:#006d75}}}}</style>
 </head>
 <body>
     <h1>{escape(name)}</h1>
