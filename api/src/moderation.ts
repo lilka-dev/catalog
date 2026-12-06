@@ -28,7 +28,7 @@ import {
     requireStaff,
     roleChangeRefusal,
 } from './permissions';
-import { LOOSE_NAME_RE, dispatch, fail, parseJsonArray, readJson } from './util';
+import { LOOSE_NAME_RE, VERSION_RE, dispatch, fail, parseJsonArray, readJson } from './util';
 import { createVersion, deleteVersionFiles, objectKey, promoteVersion, readVersionForm } from './versions';
 import { log, logStatement } from './log';
 
@@ -44,32 +44,49 @@ moderation.use('*', async (c, next) => {
 
 moderation.route('/log', log);
 
-/** Everything that waits for a human, oldest first. */
+/** A whole number from the query string, clamped; anything else is the default. */
+function queryInt(value: string | undefined, min: number, max: number, fallback: number): number {
+    const n = Number.parseInt(value ?? '', 10);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+}
+
+/**
+ * Versions in one state, a page at a time (`limit` up to 100, `offset`), with
+ * the total for the pager. What waits for a human comes oldest first; decided
+ * versions newest first, or the latest approvals would sit on the last page.
+ */
 moderation.get('/queue', async (c) => {
     requirePermission(c, 'review');
     const status = c.req.query('status') ?? 'pending_review';
     const allowed = ['pending_scan', 'pending_review', 'infected', 'rejected', 'approved'];
     if (!allowed.includes(status)) fail(400, `status must be one of ${allowed.join(', ')}`);
-    const { results } = await c.env.DB.prepare(
-        `SELECT v.*, a.slug, a.kind, a.name_uk, a.name_en, a.author, a.owner_id, u.login AS owner_login
-           FROM versions v JOIN apps a ON a.id = v.app_id JOIN users u ON u.id = a.owner_id
-          WHERE v.status = ? ORDER BY v.created_at ASC LIMIT 100`,
-    )
-        .bind(status)
-        .all<
-            VersionRow & {
-                slug: string;
-                kind: string;
-                name_uk: string | null;
-                name_en: string | null;
-                author: string | null;
-                owner_id: number;
-                owner_login: string;
-            }
-        >();
+    const limit = queryInt(c.req.query('limit'), 1, 100, 100);
+    // A huge offset would overflow SQLite's OFFSET into an internal error
+    const offset = queryInt(c.req.query('offset'), 0, 1_000_000, 0);
+    const order = status.startsWith('pending_') ? 'ASC' : 'DESC';
+    const [count, rows] = await c.env.DB.batch<Record<string, unknown>>([
+        c.env.DB.prepare(`SELECT COUNT(*) AS n FROM versions WHERE status = ?`).bind(status),
+        c.env.DB.prepare(
+            `SELECT v.*, a.slug, a.kind, a.name_uk, a.name_en, a.author, a.owner_id, u.login AS owner_login
+               FROM versions v JOIN apps a ON a.id = v.app_id JOIN users u ON u.id = a.owner_id
+              WHERE v.status = ? ORDER BY v.created_at ${order}, v.id ${order} LIMIT ? OFFSET ?`,
+        ).bind(status, limit, offset),
+    ]);
+    const results = rows.results as unknown as (VersionRow & {
+        slug: string;
+        kind: string;
+        name_uk: string | null;
+        name_en: string | null;
+        author: string | null;
+        owner_id: number;
+        owner_login: string;
+    })[];
     // The version devices get now, so the reviewer sees what changed: one query
     const latest = await latestApproved(c.env, [...new Set(results.map((v) => v.app_id))]);
     return c.json({
+        total: Number(count.results[0]?.n ?? 0),
+        limit,
+        offset,
         items: results.map((v) => ({
             app: {
                 slug: v.slug,
@@ -158,6 +175,58 @@ moderation.post('/versions/:id/reject', async (c) => {
     // again, and keeping them would let rejected re-uploads fill the bucket.
     // Awaited: an upload of the same number again reuses the folder
     await deleteVersionFiles(c.env, version.storage_prefix);
+    return c.json({ ok: true });
+});
+
+/**
+ * A moderator fixes the text of a version (Keira version, changelogs) rather
+ * than rejecting it over a typo. The files stay exactly as they were scanned.
+ * Rejected and infected versions have no files left: the author uploads again.
+ */
+moderation.patch('/versions/:id', async (c) => {
+    const moderator = requirePermission(c, 'review');
+    const version = await loadVersion(c, c.req.param('id'));
+    if (version.status === 'rejected' || version.status === 'infected') {
+        fail(409, `version is ${version.status}; the author can upload it again`);
+    }
+    const body = await readJson<{ keira_version?: unknown; changelog?: unknown; changelog_en?: unknown }>(c);
+    const sets: string[] = [];
+    const params: unknown[] = [];
+    if (body.keira_version !== undefined) {
+        // Mods are printed parts: they run on no Keira version
+        if (!version.entry_type) fail(400, 'mods have no Keira version');
+        if (typeof body.keira_version !== 'string' || !VERSION_RE.test(body.keira_version.trim())) {
+            fail(400, 'keira_version must look like 1.0.0');
+        }
+        sets.push('keira_version = ?');
+        params.push(body.keira_version.trim());
+    }
+    for (const key of ['changelog', 'changelog_en'] as const) {
+        const value = body[key];
+        if (value === undefined) continue;
+        if (value !== null && (typeof value !== 'string' || value.length > 20000)) {
+            fail(400, `${key} must be text up to 20000 characters, or null`);
+        }
+        sets.push(`${key} = ?`);
+        params.push(typeof value === 'string' && value.trim() ? value.trim() : null);
+    }
+    if (!sets.length) fail(400, 'nothing to update');
+    // The log names the fields, not the old text: the version row has the new one
+    const fields = sets.map((set) => set.split(' ')[0]);
+    await c.env.DB.batch([
+        c.env.DB.prepare(`UPDATE versions SET ${sets.join(', ')} WHERE id = ?`).bind(...params, version.id),
+        logStatement(c.env, moderator, {
+            action: 'version.edit',
+            app: version,
+            user: ownerOf(version),
+            version,
+            detail: { fields },
+        }),
+    ]);
+    // The device mirror serves approved versions; it has to pick this up
+    if (version.status === 'approved' && version.app_status === 'published') {
+        c.executionCtx.waitUntil(dispatch(c.env, c.env.CATALOG_REPO, 'api-sync', { slug: version.slug }));
+    }
     return c.json({ ok: true });
 });
 

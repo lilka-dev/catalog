@@ -14,6 +14,7 @@ export type LogAction =
     | 'version.approve'
     | 'version.reject'
     | 'version.withdraw'
+    | 'version.edit'
     | 'item.edit'
     | 'item.hide'
     | 'item.publish'

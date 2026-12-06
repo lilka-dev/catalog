@@ -1820,7 +1820,8 @@ footer {
 /* Community: sign-in, publishing, my apps, moderation (community.js) */
 .tab-button[hidden],
 .account[hidden],
-.community-content [hidden] {
+.community-content [hidden],
+.mod-preview [hidden] {
     display: none !important;
 }
 
@@ -2248,14 +2249,16 @@ footer {
     flex-wrap: wrap;
 }
 
-.community-content button.download-btn {
+.community-content button.download-btn,
+.mod-preview button.download-btn {
     border: none;
     cursor: pointer;
     font: inherit;
     font-weight: 600;
 }
 
-.community-content button.download-btn:disabled {
+.community-content button.download-btn:disabled,
+.mod-preview button.download-btn:disabled {
     opacity: 0.5;
     cursor: wait;
 }
@@ -3139,3 +3142,195 @@ pre.diff span {
 .lilka-item-label { font-weight: 600; font-size: 0.85rem; margin-right: 0.25rem; }
 .lilka-status { font-size: 0.82rem; color: var(--text-secondary); }
 .lilka-status.bad { color: var(--error); }
+
+/* Moderation: pages of the queue and the lists (community.js renderPager) */
+.mod-pager {
+    margin: 0 0 1rem;
+}
+
+.mod-range {
+    margin: 0 0 0.5rem;
+}
+
+/* Moderation preview in the catalog's modal (community.js previewApp, previewUser) */
+.mod-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.mod-preview > p {
+    margin: 0;
+}
+
+.mod-preview-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    /* Clear of the modal's close button */
+    padding-right: 2.5rem;
+}
+
+.mod-preview-title {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+}
+
+.mod-preview-langs {
+    display: inline-flex;
+    gap: 0.25rem;
+}
+
+.mod-preview-version {
+    font: inherit;
+    font-size: 0.85rem;
+    color: var(--text-primary);
+    background: var(--background);
+    border: 1px solid var(--border-solid);
+    border-radius: var(--radius-xs);
+    padding: 0.35rem 0.5rem;
+}
+
+.mod-preview-label {
+    margin-top: 0.75rem;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+
+.mod-preview-top {
+    display: grid;
+    grid-template-columns: minmax(220px, 300px) 1fr;
+    gap: 1.25rem;
+    align-items: start;
+}
+
+/* The catalog's card, without its hover lift: it is a picture here */
+.mod-preview-card {
+    margin-top: 0.4rem;
+    cursor: default;
+}
+
+.mod-preview-card:hover {
+    transform: none;
+    box-shadow: none;
+    border-color: var(--border-solid);
+}
+
+.mod-preview-card:hover::before {
+    opacity: 0;
+}
+
+.mod-preview-facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.35rem 0.9rem;
+    margin: 1.6rem 0 0;
+    font-size: 0.85rem;
+}
+
+.mod-preview-facts dt {
+    color: var(--text-muted);
+}
+
+.mod-preview-facts dd {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.mod-preview-facts a {
+    color: var(--primary-color);
+}
+
+.mod-preview-page,
+.mod-preview-review {
+    border: 1px dashed var(--border-solid);
+    border-radius: var(--radius-sm);
+    padding: 1.25rem;
+}
+
+.mod-preview-review .community-version {
+    border-top: none;
+    padding-top: 0;
+}
+
+.mod-preview-actions .download-btn {
+    margin-top: 0;
+}
+
+.mod-preview-editor .mod-panel {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: none;
+}
+
+.mod-user-hero {
+    display: flex;
+    gap: 1.25rem;
+    align-items: flex-start;
+}
+
+.mod-user-hero h2 {
+    margin: 0 0 0.25rem;
+}
+
+.mod-user-hero p {
+    margin: 0.4rem 0 0;
+}
+
+.mod-user-avatar {
+    width: 96px;
+    height: 96px;
+    flex: none;
+    border-radius: 50%;
+    object-fit: cover;
+    background: var(--background);
+    border: 1px solid var(--border-solid);
+}
+
+.mod-user-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 0.75rem;
+}
+
+.mod-user-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.3rem;
+    text-align: left;
+    font: inherit;
+    color: var(--text-primary);
+    background: var(--surface);
+    border: 1px solid var(--border-solid);
+    border-radius: var(--radius-sm);
+    padding: 0.75rem 0.9rem;
+    cursor: pointer;
+    transition: border-color var(--transition);
+}
+
+.mod-user-card:hover {
+    border-color: var(--primary-color);
+}
+
+@media (max-width: 600px) {
+    .mod-preview-top {
+        grid-template-columns: 1fr;
+    }
+
+    .mod-preview-facts {
+        margin-top: 0;
+    }
+
+    .mod-user-hero {
+        flex-direction: column;
+    }
+}

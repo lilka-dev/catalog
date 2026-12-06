@@ -170,6 +170,10 @@ stateDiagram-v2
     rejected --> [*]
 ```
 
+A rejected or infected version can be uploaded again under the same number
+once fixed: the new upload replaces the old row and starts at `pending_scan`.
+Approved and waiting versions keep their number.
+
 ## Storage layout
 
 Each version's files are in R2 under `<app id>-<slug>/v/<version>/`, e.g.
@@ -207,7 +211,7 @@ All bodies are JSON unless noted. Authenticated calls send
 | POST | `/apps/:slug/reports` | user | `{ "reason": "..." }` |
 | GET | `/users/:login/apps[?versions]` | user | Apps of a user (all of them, with versions, for the user themself or a moderator) |
 | GET | `/files/:slug/:version/:name` | owner, mod | File by version id, for "My apps" and moderation previews |
-| GET | `/mod/queue?status=` | mod | Versions by status, default `pending_review`; each with `previous`, the approved version devices get now (files, checksums), and the version's `kept` names, for comparing |
+| GET | `/mod/queue?status=&limit=&offset=` | mod | Versions by status, default `pending_review`, a page at a time (`limit` 1–100, default 100): waiting ones oldest first, decided ones newest first; `{ items, total, limit, offset }`. Each item has `previous`, the approved version devices get now (files, checksums), and the version's `kept` names, for comparing |
 | GET | `/mod/log?app=&user=&before=` | mod | The moderation log, newest first, 50 per page (`has_more`, then `before=<last id>`). `app`: by slug, deleted items too; `user`: what was done to them or their items, and what they did as staff |
 | GET | `/mod/apps` | mod | Every item with owner, creator, version and pending counts, rating, open reports |
 | DELETE | `/mod/apps/:slug` | admin | `{ "confirm": "<slug>" }`: deletes the item, its versions, ratings, reports and R2 files |
@@ -218,6 +222,7 @@ All bodies are JSON unless noted. Authenticated calls send
 | DELETE | `/mod/users/:login/ratings` | mod | Removes every rating the user gave |
 | POST | `/mod/versions/:id/approve` | mod | `{ "note"?: "..." }` → `{ ok, latest }`; `latest: false` when a higher version stays the latest |
 | POST | `/mod/versions/:id/reject` | mod | `{ "note": "reason" }` |
+| PATCH | `/mod/versions/:id` | mod | `{ "keira_version"?, "changelog"?, "changelog_en"? }`: fixes the text of a version that still has its files; the files stay as scanned. Logged as `version.edit` |
 | GET | `/mod/reports[?slug=]` | mod | Open reports, or every report on one item |
 | POST | `/mod/reports/:id/resolve` | mod | |
 | POST | `/mod/users/:login/ban` / `unban` | mod | Ban hides all their apps and ends sessions; staff are refused (take the role away first) |

@@ -140,7 +140,7 @@ export function serializeVersion(env: Env, slug: string, v: VersionRow, detailed
         checksums: parseJsonArray(v.checksums),
         kept: parseJsonArray<string>(v.kept),
         security,
-        ...(detailed ? { scan_detail: v.scan_detail, review_note: v.review_note } : {}),
+        ...(detailed ? { changelog_en: v.changelog_en, scan_detail: v.scan_detail, review_note: v.review_note } : {}),
     };
 }
 

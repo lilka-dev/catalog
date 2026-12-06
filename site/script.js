@@ -897,6 +897,8 @@ class LilkaRepository {
     document.getElementById('modal').style.display = 'none';
     this._currentManifest = null;
     this._currentManifestName = null;
+    // A moderation preview (community.js) never changed the address
+    if (this.isCommunityView(this.currentType)) return;
     // Return to list view URL; on the Authors page, to the author
     if (this.currentType === 'authors') {
       const params = new URLSearchParams({type: 'authors'});

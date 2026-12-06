@@ -203,6 +203,34 @@ const COMMUNITY_STRINGS = {
     'user-reports': 'Скарги від користувача',
     'handed-over': 'передано',
     'note-badge': 'є нотатка',
+    'preview': 'Попередній перегляд',
+    'preview-hint': 'Так елемент виглядатиме в каталозі та на Лілці після схвалення.',
+    'preview-user-hint': 'Профіль користувача та все, що він опублікував.',
+    'preview-card': 'Картка в списку',
+    'preview-page': 'Сторінка елемента',
+    'preview-review': 'Перевірка версії',
+    'preview-back': '← Назад',
+    'preview-refresh': 'Оновити',
+    'preview-no-version': 'Версій ще немає: показано лише опис.',
+    'preview-missing': 'Цією мовою немає: {fields}. Каталог покаже текст іншою мовою.',
+    'field-name': 'назви',
+    'field-short': 'короткого опису',
+    'field-description': 'опису',
+    'field-changelog': 'списку змін',
+    'entry-type-short': 'Запуск',
+    'created': 'Створено',
+    'updated': 'Оновлено',
+    'edit-item': 'Редагувати',
+    'edit-version': 'Редагувати версію',
+    'changelog-uk': 'Що нового (українською)',
+    'changelog-en': 'Що нового (англійською)',
+    'version-files-hint': 'Файли змінити не можна: вони вже перевірені. Для нових файлів автор надсилає версію знову.',
+    'upload-again': 'Виправити й надіслати знову',
+    'rejected-hint': 'Цю версію можна виправити й надіслати знову з тим самим номером.',
+    'rejected-mod-hint': 'Автор може виправити й надіслати цю версію знову з тим самим номером. Опис ви можете змінити самі через «Редагувати».',
+    'shown-range': '{from}–{to} з {total}',
+    'prev-page': 'Попередня сторінка',
+    'next-page': 'Наступна сторінка',
     'view': 'Переглянути',
     'download': 'Завантажити',
     'by': 'від',
@@ -258,6 +286,7 @@ const COMMUNITY_STRINGS = {
     'log-version.approve': 'схвалює версію',
     'log-version.reject': 'відхиляє версію',
     'log-version.withdraw': 'відкликає версію',
+    'log-version.edit': 'редагує текст версії',
     'log-item.edit': 'редагує',
     'log-item.hide': 'ховає з каталогу',
     'log-item.publish': 'публікує',
@@ -477,6 +506,34 @@ const COMMUNITY_STRINGS = {
     'user-reports': 'Reports by this user',
     'handed-over': 'handed over',
     'note-badge': 'has a note',
+    'preview': 'Preview',
+    'preview-hint': 'How the item will look in the catalog and on Lilka once approved.',
+    'preview-user-hint': 'The user\'s profile and everything they published.',
+    'preview-card': 'Card in the list',
+    'preview-page': 'Item page',
+    'preview-review': 'Version review',
+    'preview-back': '← Back',
+    'preview-refresh': 'Refresh',
+    'preview-no-version': 'No versions yet: only the description is shown.',
+    'preview-missing': 'Missing in this language: {fields}. The catalog shows the other language instead.',
+    'field-name': 'name',
+    'field-short': 'short description',
+    'field-description': 'description',
+    'field-changelog': 'changelog',
+    'entry-type-short': 'Entry',
+    'created': 'Created',
+    'updated': 'Updated',
+    'edit-item': 'Edit',
+    'edit-version': 'Edit version',
+    'changelog-uk': 'Changelog (Ukrainian)',
+    'changelog-en': 'Changelog (English)',
+    'version-files-hint': 'Files cannot be changed: they have been scanned. For new files the author uploads the version again.',
+    'upload-again': 'Fix and upload again',
+    'rejected-hint': 'You can fix this version and upload it again under the same number.',
+    'rejected-mod-hint': 'The author can fix this version and upload it again under the same number. You can change the description yourself with Edit.',
+    'shown-range': '{from}–{to} of {total}',
+    'prev-page': 'Previous page',
+    'next-page': 'Next page',
     'view': 'View',
     'download': 'Download',
     'by': 'by',
@@ -532,6 +589,7 @@ const COMMUNITY_STRINGS = {
     'log-version.approve': 'approves version',
     'log-version.reject': 'rejects version',
     'log-version.withdraw': 'withdraws version',
+    'log-version.edit': 'edits the text of version',
     'log-item.edit': 'edits',
     'log-item.hide': 'hides from the catalog',
     'log-item.publish': 'publishes',
@@ -645,6 +703,9 @@ const MAX_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_UPLOAD_BYTES = 24 * 1024 * 1024;
 const MAX_SCREENSHOTS = 6;
 const MAX_EXTRA_FILES = 16;
+// Moderation lists: queue cards carry a whole version, so fewer per page
+const QUEUE_PAGE_SIZE = 10;
+const MOD_PAGE_SIZE = 20;
 const TOKEN_KEY = 'lilka-token';
 const LOGIN_STARTED_KEY = 'lilka-login-started';
 // GitHub's consent page plus a slow network; the API's OAuth state lives 10 minutes
@@ -683,6 +744,13 @@ class CommunityUI {
     this.ratings = {};
     this.myApps = [];
     this.modStatus = 'pending_review';
+    // Zero-based page of the open moderation tab, and its search
+    this.modPage = 0;
+    this.modSearch = '';
+    // Preview window: object URLs of the images it fetched, and a counter so
+    // a slow answer cannot draw over a preview opened after it
+    this.previewImages = new Map();
+    this.previewSeq = 0;
     // Resolves once the session is known, so routing can wait for it
     this.ready = this.api ? this.restoreSession() : Promise.resolve();
   }
@@ -943,10 +1011,10 @@ class CommunityUI {
     }
   }
 
-  avatarUrl(url) {
+  avatarUrl(url, size = 48) {
     try {
       const parsed = new URL(url);
-      parsed.searchParams.set('s', '48');
+      parsed.searchParams.set('s', String(size));
       return parsed.toString();
     } catch (e) {
       return url;
@@ -1131,6 +1199,7 @@ class CommunityUI {
     const query = new URLSearchParams();
     query.set('type', type);
     if (type === 'share' && params.get('app')) query.set('app', params.get('app'));
+    if (type === 'share' && params.get('app') && params.get('version')) query.set('version', params.get('version'));
     if (location.search !== `?${query}`) {
       history.pushState({type}, '', `?${query}`);
     }
@@ -1149,7 +1218,7 @@ class CommunityUI {
 
     box.innerHTML = `<div class="loading">${this.esc(this.t('loading'))}</div>`;
     try {
-      if (type === 'share') await this.showShare(params.get('app'));
+      if (type === 'share') await this.showShare(params.get('app'), params.get('version'));
       if (type === 'my') await this.showMyApps();
       if (type === 'mod') await this.showModeration();
     } catch (error) {
@@ -1207,7 +1276,12 @@ class CommunityUI {
 
   // --- Publish ---------------------------------------------------------------
 
-  async showShare(preselect) {
+  /**
+   * `again` is the number of a rejected version to send once more: its text
+   * fields are filled in from it, the files have to be chosen again (the API
+   * deleted them with the rejection).
+   */
+  async showShare(preselect, again) {
     const apps = await this.loadMyApps();
     const box = this.container();
     const field = (id, label, input, hint = '') => `
@@ -1338,6 +1412,15 @@ class CommunityUI {
       form.dataset.versionTouched = '1';
     });
     syncTarget();
+
+    const rejected = again && (apps.find(a => a.slug === preselect)?.versions || [])
+        .find(v => v.version === again && (v.status === 'rejected' || v.status === 'infected'));
+    if (rejected) {
+      form.querySelector('#version').value = rejected.version;
+      if (rejected.keira_version) form.querySelector('#keira_version').value = rejected.keira_version;
+      if (rejected.entry_type) form.querySelector('#entry_type').value = rejected.entry_type;
+      form.querySelector('#changelog').value = rejected.changelog || '';
+    }
 
     // Suggest an identifier from the name until the user types their own
     const slug = form.querySelector('#slug');
@@ -1682,7 +1765,13 @@ class CommunityUI {
         ${app.mod_hidden ? this.renderModHidden(app) : ''}
         <div class="community-edit" hidden></div>
         <h4>${this.esc(this.t('versions'))}</h4>
-        ${app.versions.length ? app.versions.map(v => this.renderVersion(v, true, {withdraw: true})).join('') :
+        ${app.versions.length ? app.versions.map((v, i) => this.renderVersion(v, true, {withdraw: true}) + (
+            // Only the newest: after a later upload the rejected one is history
+            i === 0 && (v.status === 'rejected' || v.status === 'infected') ? `
+              <div class="community-actions">
+                <span class="community-hint">${this.esc(this.t('rejected-hint'))}</span>
+                <button class="btn-sm" data-action="upload-again" data-version="${this.esc(v.version)}">${this.esc(this.t('upload-again'))}</button>
+              </div>` : '')).join('') :
             `<p class="community-hint">${this.esc(this.t('no-versions'))}</p>`}
       </div>`;
   }
@@ -2076,6 +2165,10 @@ class CommunityUI {
         this.show('share', new URLSearchParams({app: slug}));
         return;
       }
+      if (action === 'upload-again') {
+        this.show('share', new URLSearchParams({app: slug, version: btn.dataset.version}));
+        return;
+      }
       if (action === 'edit') {
         this.renderEditForm(card, this.myApps.find(a => a.slug === slug));
         return;
@@ -2170,6 +2263,7 @@ class CommunityUI {
         // A search is kept only for a jump from a user to their item, or into the log
         this.modSearch = '';
         this.logFilter = {};
+        this.modPage = 0;
         this.show('mod');
       });
     });
@@ -2189,18 +2283,35 @@ class CommunityUI {
       return;
     }
 
+    // A page at a time: the approved tab alone holds every version the
+    // catalog has ever published
+    const offset = this.modPage * QUEUE_PAGE_SIZE;
     const [queue, reports] = await Promise.all([
-      this.request('GET', `/mod/queue?status=${this.modStatus}`),
+      this.request('GET', `/mod/queue?status=${this.modStatus}&limit=${QUEUE_PAGE_SIZE}&offset=${offset}`),
       this.can('reports') ? this.request('GET', '/mod/reports') : {items: []},
     ]);
+    // An API from before paging sends up to 100 items and no total
+    const total = typeof queue.total === 'number' ? queue.total : queue.items.length;
+    const pages = typeof queue.total === 'number' ? Math.max(1, Math.ceil(total / QUEUE_PAGE_SIZE)) : 1;
+    if (this.modPage >= pages && this.modPage > 0) {
+      // The last item of the last page was just approved or rejected
+      this.modPage = pages - 1;
+      await this.showModeration();
+      return;
+    }
     const box = this.container();
+    const pager = this.renderPager(this.modPage, pages);
 
     box.innerHTML = `
       ${filter}
+      ${queue.items.length ? `<p class="community-hint mod-range">${
+          this.esc(this.rangeText(offset, queue.items.length, total))}</p>` : ''}
+      ${pager}
       <div class="community-list">
         ${queue.items.length ? queue.items.map(item => this.renderQueueItem(item)).join('') :
             `<p class="community-hint">${this.esc(this.t('mod-empty'))}</p>`}
       </div>
+      ${pager}
       <h3 class="community-title">${this.esc(this.t('mod-reports'))}</h3>
       <div class="community-list">
         ${reports.items.length ? reports.items.map(r => `
@@ -2212,6 +2323,7 @@ class CommunityUI {
                 <p>${this.esc(r.reason)}</p>
               </div>
               <div class="community-actions">
+                <button class="btn-sm" data-preview-app="${this.esc(r.slug)}">${this.esc(this.t('preview'))}</button>
                 <button class="btn-sm" data-resolve="${r.id}">${this.esc(this.t('resolve'))}</button>
               </div>
             </div>
@@ -2219,6 +2331,10 @@ class CommunityUI {
       </div>`;
 
     bindTabs(box);
+    this.bindPager(box, page => {
+      this.modPage = page;
+      this.show('mod');
+    });
     box.querySelectorAll('[data-mod]').forEach(btn => {
       btn.addEventListener('click', () => this.onModAction(btn));
     });
@@ -2228,46 +2344,112 @@ class CommunityUI {
         this.show('mod');
       });
     });
+    this.bindPanelToggles(box);
+    this.bindPreviewButtons(box);
     this.bindFileButtons(box);
     this.bindDiffButtons(box);
+  }
+
+  /** "21–40 of 135" above a page of results. */
+  rangeText(start, count, total) {
+    return this.t('shown-range', {from: start + 1, to: start + count, total});
+  }
+
+  /** Page buttons like the catalog's: the first, the last and up to 7 around the current one. */
+  renderPager(page, pages) {
+    if (pages <= 1) return '';
+    const max = 7;
+    let start = Math.max(0, page - Math.floor(max / 2));
+    const end = Math.min(pages - 1, start + max - 1);
+    start = Math.max(0, end - max + 1);
+    const button = i => `<button class="page-btn${i === page ? ' active' : ''}" data-page="${i}"${
+        i === page ? ' aria-current="page"' : ''}>${i + 1}</button>`;
+    const gap = '<span class="page-ellipsis">...</span>';
+    const numbers = [];
+    if (start > 0) numbers.push(button(0), start > 1 ? gap : '');
+    for (let i = start; i <= end; i++) numbers.push(button(i));
+    if (end < pages - 1) numbers.push(end < pages - 2 ? gap : '', button(pages - 1));
+    return `
+      <nav class="pagination mod-pager">
+        <button class="btn" data-page="${page - 1}" aria-label="${this.esc(this.t('prev-page'))}"${page === 0 ? ' disabled' : ''}>←</button>
+        <div class="page-numbers">${numbers.join('')}</div>
+        <button class="btn" data-page="${page + 1}" aria-label="${this.esc(this.t('next-page'))}"${
+            page >= pages - 1 ? ' disabled' : ''}>→</button>
+      </nav>`;
+  }
+
+  bindPager(root, onPage) {
+    root.querySelectorAll('.mod-pager [data-page]').forEach(btn => btn.addEventListener('click', () => {
+      if (!btn.disabled) onPage(Number(btn.dataset.page));
+    }));
   }
 
   /**
    * The Apps and Users tabs. Both need the user list (the owner selector
    * offers everyone who has signed in), so they share one pair of requests.
+   * The lists come whole, so searching costs no requests; only one page of
+   * cards is drawn, since every item card carries a selector of all users.
    */
   async showModerationLists(filter) {
+    const isApps = this.modStatus === 'apps';
     const [apps, users] = await Promise.all([
-      this.modStatus === 'apps' ? this.request('GET', '/mod/apps') : null,
+      isApps ? this.request('GET', '/mod/apps') : null,
       this.request('GET', '/mod/users'),
     ]);
     const box = this.container();
     const options = users.items.filter(u => u.role !== 'banned')
         .map(u => `<option value="${this.esc(u.login)}">${this.esc(u.system ? `${u.login} (${this.t('system-account')})` : u.login)}</option>`)
         .join('');
-    const rows = this.modStatus === 'apps' ?
-        apps.items.map(a => this.renderModApp(a, options)) :
-        users.items.map(u => this.renderModUser(u));
+    const all = isApps ? apps.items : users.items;
+    const searchText = isApps ?
+        a => [a.slug, a.name.uk || '', a.name.en || '', a.author, a.owner, a.created_by || ''].join(' ').toLowerCase() :
+        u => [u.login, u.name || ''].join(' ').toLowerCase();
 
     box.innerHTML = `
       ${filter}
       <div class="form-field mod-search">
         <input type="search" placeholder="${this.esc(this.t('filter'))}" aria-label="${this.esc(this.t('filter'))}">
       </div>
-      <div class="community-list">
-        ${rows.length ? rows.join('') : `<p class="community-hint">${this.esc(this.t('mod-empty'))}</p>`}
-      </div>`;
-
-    // Filtering happens here: the lists are complete, so typing costs no requests
+      <div class="mod-results"></div>`;
     const search = box.querySelector('.mod-search input');
-    search.addEventListener('input', () => {
-      const q = search.value.trim().toLowerCase();
-      box.querySelectorAll('[data-search]').forEach(card => {
-        card.hidden = !!q && !card.dataset.search.includes(q);
-      });
-    });
+    const results = box.querySelector('.mod-results');
 
-    box.querySelectorAll('select[data-owner-of]').forEach(select => {
+    const draw = () => {
+      const q = this.modSearch.trim().toLowerCase();
+      const matches = q ? all.filter(x => searchText(x).includes(q)) : all;
+      const pages = Math.max(1, Math.ceil(matches.length / MOD_PAGE_SIZE));
+      this.modPage = Math.min(this.modPage, pages - 1);
+      const start = this.modPage * MOD_PAGE_SIZE;
+      const page = matches.slice(start, start + MOD_PAGE_SIZE);
+      const pager = this.renderPager(this.modPage, pages);
+      results.innerHTML = `
+        ${page.length ? `<p class="community-hint mod-range">${this.esc(this.rangeText(start, page.length, matches.length))}</p>` : ''}
+        ${pager}
+        <div class="community-list">
+          ${page.length ? page.map(x => isApps ? this.renderModApp(x, options) : this.renderModUser(x)).join('') :
+              `<p class="community-hint">${this.esc(this.t('mod-empty'))}</p>`}
+        </div>
+        ${pager}`;
+      this.bindPager(results, n => {
+        this.modPage = n;
+        draw();
+        window.scrollTo({top: 0});
+      });
+      this.bindListCards(results);
+    };
+
+    search.value = this.modSearch;
+    search.addEventListener('input', () => {
+      this.modSearch = search.value;
+      this.modPage = 0;
+      draw();
+    });
+    draw();
+  }
+
+  /** Owner selectors, ban buttons, panels and previews of one drawn page of cards. */
+  bindListCards(root) {
+    root.querySelectorAll('select[data-owner-of]').forEach(select => {
       select.value = select.dataset.current;
       select.addEventListener('change', async () => {
         const slug = select.dataset.ownerOf;
@@ -2285,7 +2467,7 @@ class CommunityUI {
         }
       });
     });
-    box.querySelectorAll('[data-user-action]').forEach(btn => {
+    root.querySelectorAll('[data-user-action]').forEach(btn => {
       btn.addEventListener('click', async () => {
         const login = btn.dataset.login;
         const action = btn.dataset.userAction;
@@ -2298,7 +2480,12 @@ class CommunityUI {
         }
       });
     });
-    // Panels load on demand: one or two requests when opened, none for the list
+    this.bindPanelToggles(root);
+    this.bindPreviewButtons(root);
+  }
+
+  // Panels load on demand: one or two requests when opened, none for the list
+  bindPanelToggles(root) {
     const toggle = (btn, open) => btn.addEventListener('click', async () => {
       const panel = btn.closest('.community-card').querySelector('.mod-panel');
       if (!panel.hidden) {
@@ -2316,15 +2503,362 @@ class CommunityUI {
         panel.innerHTML = `<p class="form-error">${this.esc(this.t('error', {message: error.message}))}</p>`;
       }
     });
-    box.querySelectorAll('[data-manage]').forEach(btn =>
+    root.querySelectorAll('[data-manage]').forEach(btn =>
       toggle(btn, panel => this.renderItemPanel(panel, btn.dataset.manage)));
-    box.querySelectorAll('[data-details]').forEach(btn =>
+    root.querySelectorAll('[data-details]').forEach(btn =>
       toggle(btn, panel => this.renderUserPanel(panel, btn.dataset.details)));
-    if (this.modSearch) {
-      search.value = this.modSearch;
-      search.dispatchEvent(new Event('input'));
+  }
+
+  bindPreviewButtons(root) {
+    root.querySelectorAll('[data-preview-app]').forEach(btn => btn.addEventListener('click', () => {
+      const versionId = Number(btn.dataset.previewVersion) || null;
+      this.previewApp(btn.dataset.previewApp, {versionId});
+    }));
+    root.querySelectorAll('[data-preview-user]').forEach(btn => btn.addEventListener('click', () =>
+      this.previewUser(btn.dataset.previewUser)));
+  }
+
+  // --- Preview -----------------------------------------------------------------
+
+  /**
+   * Opens the catalog's details window for a preview. `load(body, alive)`
+   * fills it; `alive()` turns false once another preview was opened or the
+   * window was closed, so a slow answer draws nothing.
+   */
+  async openPreview(load) {
+    const modal = document.getElementById('modal');
+    const body = document.getElementById('modalBody');
+    const seq = ++this.previewSeq;
+    const alive = () => seq === this.previewSeq && modal.style.display === 'block';
+    // Not a catalog item: a language switch must not re-render it as one
+    this.app._currentManifest = null;
+    this.app._currentManifestName = null;
+    this.releasePreviewImages();
+    body.innerHTML = `<div class="loading">${this.esc(this.t('loading'))}</div>`;
+    modal.style.display = 'block';
+    const content = modal.querySelector('.modal-content');
+    if (content) content.scrollTop = 0;
+    try {
+      await load(body, alive);
+    } catch (error) {
+      if (alive()) {
+        body.innerHTML = `<p class="form-error">${this.esc(this.t('error', {message: error.message}))}</p>`;
+      }
     }
-    search.addEventListener('input', () => { this.modSearch = search.value; });
+  }
+
+  // Files of unapproved versions need the session, so an <img> cannot load
+  // them by URL. Each is fetched once per preview and kept as an object URL,
+  // so switching the language or the version costs no requests
+  previewImage(url) {
+    if (!this.previewImages.has(url)) {
+      this.previewImages.set(url, this.fetchFile(url)
+          .then(blob => URL.createObjectURL(blob))
+          .catch(() => null));
+    }
+    return this.previewImages.get(url);
+  }
+
+  releasePreviewImages() {
+    for (const pending of this.previewImages.values()) {
+      pending.then(url => url && URL.revokeObjectURL(url));
+    }
+    this.previewImages = new Map();
+  }
+
+  /**
+   * An item as the catalog will show it, built from the API rather than the
+   * mirror so it works before approval: the card in the list, the item page,
+   * then the version under review with its files. `versionId` picks the
+   * version (the newest by default); `back` returns to where it was opened.
+   */
+  async previewApp(slug, {versionId = null, back = null} = {}) {
+    await this.openPreview(async (body, alive) => {
+      const app = await this.request('GET', `/apps/${encodeURIComponent(slug)}`);
+      if (!alive()) return;
+      const newest = app.versions.length ? app.versions[0].id : null;
+      await this.renderAppPreview(body, {
+        app,
+        back,
+        lang: this.app.currentLang,
+        versionId: app.versions.some(v => v.id === versionId) ? versionId : newest,
+      }, alive);
+    });
+  }
+
+  async renderAppPreview(body, state, alive) {
+    const {app, lang} = state;
+    const other = lang === 'uk' ? 'en' : 'uk';
+    const version = app.versions.find(v => v.id === state.versionId) || null;
+    // The API deletes the files of rejected and infected versions
+    const removed = !!version && (version.status === 'rejected' || version.status === 'infected');
+    const text = map => (map && (map[lang] || map[other])) || '';
+    // The catalog falls back to the other language; the moderator should know
+    const missing = [['field-name', app.name], ['field-short', app.short_description], ['field-description', app.description]]
+        .filter(([, map]) => map && !map[lang] && map[other])
+        .map(([key]) => this.t(key));
+
+    const images = version && !removed ? [version.icon, ...version.screenshots].filter(Boolean) : [];
+    const urls = new Map();
+    await Promise.all(images.map(async f => {
+      const url = await this.previewImage(f.url);
+      if (url) urls.set(f.name, url);
+    }));
+    if (!alive()) return;
+    const icon = version && version.icon ? urls.get(version.icon.name) : null;
+    const shots = images.filter(f => f !== version.icon).map(f => urls.get(f.name)).filter(Boolean);
+    this.app.currentScreenshots = shots;
+
+    // Same rule as the catalog: a relative image named like the icon or a
+    // screenshot shows that file
+    const markdown = source => {
+      if (!source || !source.trim()) return '';
+      const template = document.createElement('template');
+      template.innerHTML = this.app.renderMarkdown(source);
+      template.content.querySelectorAll('img[src]').forEach(img => {
+        const src = img.getAttribute('src');
+        if (/^([a-z][a-z0-9+.-]*:|\/)/i.test(src)) return;
+        let file = src.split(/[?#]/)[0].split('/').pop();
+        try {
+          file = decodeURIComponent(file);
+        } catch (e) {
+          return;
+        }
+        if (urls.has(file)) img.setAttribute('src', urls.get(file));
+      });
+      return template.innerHTML;
+    };
+    const section = (title, html) => html ?
+        `<div class="modal-section"><h3>${title}</h3><div class="markdown-content">${html}</div></div>` : '';
+    const changelog = version ?
+        (lang === 'en' ? version.changelog_en || version.changelog : version.changelog || version.changelog_en) : '';
+
+    const name = text(app.name) || app.slug;
+    const sources = app.sources_url && /^https?:\/\//i.test(app.sources_url) ?
+        `<a href="${this.esc(app.sources_url)}" target="_blank" rel="noopener noreferrer nofollow ugc">${this.esc(app.sources_url)}</a>` : '—';
+    const facts = [
+      ['slug', `<code>${this.esc(app.slug)}</code>`],
+      ['kind', this.esc(this.t(`kind-${app.kind}`))],
+      ['owner', this.esc(app.owner ? app.owner.login : '')],
+      ...(version && version.entry_type ? [
+        ['keira-version', `≥ ${this.esc(version.keira_version)}`],
+        ['entry-type-short', this.esc(version.entry_type)],
+      ] : []),
+      ['license', this.esc(app.license || '—')],
+      ['sources', sources],
+      ['created', this.esc(this.formatTime(app.created_at))],
+      ['updated', this.esc(this.formatTime(app.updated_at))],
+    ];
+    const versionSelect = app.versions.length > 1 ? `
+      <select class="mod-preview-version" aria-label="${this.esc(this.t('version'))}">
+        ${app.versions.map(v => `<option value="${v.id}"${v.id === state.versionId ? ' selected' : ''}>${
+            this.esc(v.version)} · ${this.esc(this.t(`status-${v.status}`))}</option>`).join('')}
+      </select>` : '';
+    const waiting = !!version && (version.status === 'pending_review' || version.status === 'pending_scan');
+    const canApprove = this.can('review') && !!version && version.status === 'pending_review';
+    const canReject = this.can('review') && waiting;
+    const previous = app.latest_version && version && app.latest_version.id !== version.id ? app.latest_version : null;
+
+    body.innerHTML = `
+      <div class="mod-preview">
+        <div class="mod-preview-bar">
+          <div class="mod-preview-title">
+            ${state.back ? `<button class="btn-sm" data-preview-back>${this.esc(this.t('preview-back'))}</button>` : ''}
+            <strong>${this.esc(this.t('preview'))}</strong>
+            ${this.statusBadge(app.status)}
+          </div>
+          <div class="community-actions">
+            <span class="mod-preview-langs">${['uk', 'en'].map(l => `<button class="page-btn${l === lang ? ' active' : ''}" data-preview-lang="${l}">${
+                l.toUpperCase()}</button>`).join('')}</span>
+            ${versionSelect}
+            <button class="btn-sm" data-preview-refresh>${this.esc(this.t('preview-refresh'))}</button>
+          </div>
+        </div>
+        <p class="community-hint">${this.esc(this.t('preview-hint'))}</p>
+        ${missing.length ? `<p class="community-hint mod-alert">${this.esc(this.t('preview-missing', {fields: missing.join(', ')}))}</p>` : ''}
+        ${version ? '' : `<p class="community-hint mod-alert">${this.esc(this.t('preview-no-version'))}</p>`}
+
+        <div class="mod-preview-top">
+          <div>
+            <div class="mod-preview-label">${this.esc(this.t('preview-card'))}</div>
+            <div class="item-card mod-preview-card">
+              ${icon ? `<img src="${icon}" alt="" class="icon">` : ''}
+              <h3>${this.esc(name)}</h3>
+              <div class="author">${this.esc(app.author)}</div>
+              <div class="short-desc">${this.esc(text(app.short_description))}</div>
+            </div>
+          </div>
+          <dl class="mod-preview-facts">
+            ${facts.map(([key, value]) => `<dt>${this.esc(this.t(key))}</dt><dd>${value}</dd>`).join('')}
+          </dl>
+        </div>
+
+        <div class="mod-preview-label">${this.esc(this.t('preview-page'))}</div>
+        <div class="mod-preview-page">
+          <div class="modal-header">
+            <h2>${this.esc(name)}</h2>
+            <div class="author">${this.esc(app.author)}</div>
+          </div>
+          ${icon ? `<img src="${icon}" alt="" class="modal-icon">` : ''}
+          ${shots.length ? `
+            <div class="modal-section">
+              <h3>📷 Screenshots</h3>
+              <div class="screenshots-gallery">
+                ${shots.map((url, i) => `<img src="${url}" alt="Screenshot" class="screenshot-thumb" data-index="${i}">`).join('')}
+              </div>
+            </div>` : ''}
+          ${section('📝 Description', markdown(text(app.description)))}
+          ${section('📋 Changelog', markdown(changelog))}
+          ${version && version.security ? this.app.renderSecuritySection({security: version.security}) : ''}
+          ${app.sources_url ? this.app.renderSourcesSection({
+              sources: {type: app.sources_type || 'url', location: {origin: app.sources_url}}}) : ''}
+        </div>
+
+        ${version ? `
+          <div class="mod-preview-label">${this.esc(this.t('preview-review'))}</div>
+          <div class="mod-preview-review">
+            ${this.renderVersion(version)}
+            ${version.scan_detail && version.status !== 'infected' ?
+                `<div class="community-hint">${this.esc(this.t('scan-detail'))}: ${this.esc(version.scan_detail)}</div>` : ''}
+            ${waiting ? this.renderChanges(version, previous) : ''}
+            ${removed ? `<p class="community-hint">${this.esc(this.t('rejected-mod-hint'))}</p>` : ''}
+          </div>` : ''}
+
+        <div class="form-actions mod-preview-actions">
+          ${canApprove ? `<button class="download-btn" data-preview-review="approve">${this.esc(this.t('approve'))}</button>` : ''}
+          ${canReject ? `<button class="btn-sm" data-preview-review="reject">${this.esc(this.t('reject'))}</button>` : ''}
+          ${this.can('items.edit') ? `<button class="btn-sm" data-preview-edit>${this.esc(this.t('edit-item'))}</button>` : ''}
+        </div>
+        <div class="community-card mod-preview-editor" hidden><div class="mod-panel"></div></div>
+      </div>`;
+
+    const rerender = change => this.renderAppPreview(body, {...state, ...change}, alive);
+    body.querySelector('[data-preview-back]')?.addEventListener('click', () => state.back());
+    body.querySelectorAll('[data-preview-lang]').forEach(btn =>
+      btn.addEventListener('click', () => rerender({lang: btn.dataset.previewLang})));
+    body.querySelector('.mod-preview-version')?.addEventListener('change', (e) =>
+      rerender({versionId: Number(e.target.value)}));
+    body.querySelector('[data-preview-refresh]').addEventListener('click', () =>
+      this.previewApp(app.slug, {versionId: state.versionId, back: state.back}));
+    body.querySelectorAll('.screenshot-thumb').forEach(img =>
+      img.addEventListener('click', () => this.app.openLightbox(Number(img.dataset.index))));
+    body.querySelectorAll('[data-preview-review]').forEach(btn =>
+      btn.addEventListener('click', () => this.reviewFromPreview(version, btn.dataset.previewReview)));
+    body.querySelector('[data-preview-edit]')?.addEventListener('click', async () => {
+      const editor = body.querySelector('.mod-preview-editor');
+      editor.hidden = !editor.hidden;
+      if (editor.hidden) return;
+      const panel = editor.querySelector('.mod-panel');
+      panel.innerHTML = `<div class="loading">${this.esc(this.t('loading'))}</div>`;
+      try {
+        await this.renderItemPanel(panel, app.slug);
+      } catch (error) {
+        panel.innerHTML = `<p class="form-error">${this.esc(this.t('error', {message: error.message}))}</p>`;
+      }
+      editor.scrollIntoView({behavior: 'smooth', block: 'start'});
+    });
+    this.bindSecurityButtons(body);
+    this.bindFileButtons(body);
+    this.bindDiffButtons(body);
+  }
+
+  async reviewFromPreview(version, action) {
+    const note = action === 'approve' ? await this.askNote({title: this.t('approve-note')}) : await this.askRejectReason();
+    if (note === null || (action === 'reject' && !note)) return;
+    try {
+      await this.request('POST', `/mod/versions/${version.id}/${action}`,
+          action === 'approve' ? {note: note || undefined} : {note});
+    } catch (error) {
+      alert(this.t('error', {message: error.message}));
+      return;
+    }
+    this.app.closeModal();
+    this.show('mod');
+  }
+
+  // The catalog's security section, with its info toggle and copy buttons
+  bindSecurityButtons(root) {
+    const infoBtn = root.querySelector('.security-info-btn');
+    const info = root.querySelector('.security-info');
+    if (infoBtn && info) {
+      infoBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        info.hidden = !info.hidden;
+        infoBtn.setAttribute('aria-expanded', String(!info.hidden));
+      });
+    }
+    root.querySelectorAll('.copy-hash-btn').forEach(btn => btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      navigator.clipboard.writeText(btn.dataset.hash).then(() => {
+        const original = btn.textContent;
+        btn.textContent = '✓';
+        setTimeout(() => btn.textContent = original, 1500);
+      });
+    }));
+  }
+
+  /** A user at a glance: profile, standing and everything they own, each item one click from its preview. */
+  async previewUser(login) {
+    await this.openPreview(async (body, alive) => {
+      const {user, stats, items, reports} = await this.request('GET', `/mod/users/${encodeURIComponent(login)}`);
+      if (!alive()) return;
+      const role = user.system ? this.t('system-account') : this.t(`role-${user.role}`);
+      const facts = [user.location, user.company].filter(Boolean).map(f => this.esc(f));
+      if (user.blog && /^https?:\/\//i.test(user.blog)) {
+        facts.push(`<a href="${this.esc(user.blog)}" target="_blank" rel="noopener noreferrer nofollow ugc">${this.esc(user.blog)}</a>`);
+      }
+      if (!user.system) {
+        facts.push(`<a href="https://github.com/${encodeURIComponent(user.login)}" target="_blank" rel="noopener noreferrer">GitHub</a>`);
+      }
+      const lastSignIn = stats.last_sign_in ?
+          this.t('last-sign-in', {date: this.formatTime(stats.last_sign_in)}) : this.t('never-signed-in');
+      body.innerHTML = `
+        <div class="mod-preview">
+          <div class="mod-preview-bar">
+            <div class="mod-preview-title">
+              <strong>${this.esc(this.t('preview'))}</strong>
+              ${user.role === 'banned' ? `<span class="status-badge status-rejected">${this.esc(role)}</span>` : ''}
+            </div>
+          </div>
+          <p class="community-hint">${this.esc(this.t('preview-user-hint'))}</p>
+          <div class="mod-user-hero">
+            ${user.avatar_url ?
+                `<img src="${this.esc(this.avatarUrl(user.avatar_url, 160))}" alt="" class="mod-user-avatar">` :
+                '<div class="mod-user-avatar"></div>'}
+            <div>
+              <h2>${this.esc(user.name || user.login)}</h2>
+              <div class="community-hint">@${this.esc(user.login)} · ${this.esc(role)}${
+                  user.trusted ? ` · ${this.esc(this.t('trusted'))}` : ''}</div>
+              ${user.bio ? `<p>${this.esc(user.bio)}</p>` : ''}
+              ${facts.length ? `<p class="community-hint">${facts.join(' · ')}</p>` : ''}
+              <p class="community-hint">${this.esc(this.t('joined', {date: this.formatTime(user.created_at)}))} · ${this.esc(lastSignIn)}</p>
+              <p class="community-hint">${this.esc(this.t('user-stats', {
+                  created: stats.created, today: stats.created_today, ratings: stats.ratings, sessions: stats.sessions}))}</p>
+            </div>
+          </div>
+          ${user.mod_note ? `<div class="community-note"><strong>${this.esc(this.t('mod-note'))}:</strong> ${this.esc(user.mod_note)}</div>` : ''}
+          <div class="modal-section">
+            <h3>${this.esc(this.t('user-items'))} · ${items.length}</h3>
+            ${items.length ? `<div class="mod-user-grid">${items.map(a => `
+              <button type="button" class="mod-user-card" data-preview-item="${this.esc(a.slug)}">
+                <strong>${this.esc(this.appName(a))}</strong>
+                <code class="community-slug">${this.esc(a.slug)}</code>
+                <span>${this.statusBadge(a.status)}</span>
+                <span class="community-hint">${this.esc(this.t(`kind-${a.kind}`))} · ${this.esc(this.formatTime(a.created_at))}${
+                    a.own ? '' : ` · ${this.esc(this.t('handed-over'))}`}</span>
+              </button>`).join('')}</div>` : `<p class="community-hint">${this.esc(this.t('mod-empty'))}</p>`}
+          </div>
+          <div class="modal-section">
+            <h3>${this.esc(this.t('user-reports'))}</h3>
+            ${reports.length ? reports.map(r => `
+              <div class="community-note"><code>${this.esc(r.slug)}</code> ${this.esc(r.reason)}
+                <span class="community-hint">· ${this.esc(this.formatTime(r.created_at))}${r.resolved ? ` · ${this.esc(this.t('resolved'))}` : ''}</span>
+              </div>`).join('') : `<p class="community-hint">${this.esc(this.t('no-reports-item'))}</p>`}
+          </div>
+        </div>`;
+      body.querySelectorAll('[data-preview-item]').forEach(btn => btn.addEventListener('click', () =>
+        this.previewApp(btn.dataset.previewItem, {back: () => this.previewUser(login)})));
+    });
   }
 
   /**
@@ -2489,17 +3023,42 @@ class CommunityUI {
         </div>
       </div>
       <h4>${this.esc(this.t('versions'))}</h4>
-      ${app.versions.length ? app.versions.map(v => `
+      ${app.versions.length ? app.versions.map(v => {
+        // Rejected and infected versions have no files left: the author sends them again
+        const editable = v.status !== 'rejected' && v.status !== 'infected';
+        return `
         <div class="mod-version" data-version="${v.id}">
           ${this.renderVersion(v)}
           ${v.status === 'pending_review' || v.status === 'pending_scan' ?
               this.renderChanges(v, app.latest_version && app.latest_version.id !== v.id ? app.latest_version : null) : ''}
           <div class="community-actions">
             ${this.can('review') && v.status === 'pending_review' ? `<button class="download-btn" data-review="approve">${this.esc(this.t('approve'))}</button>` : ''}
-            ${this.can('review') && v.status !== 'approved' && v.status !== 'rejected' && v.status !== 'infected' ?
+            ${this.can('review') && editable && v.status !== 'approved' ?
                 `<button class="btn-sm" data-review="reject">${this.esc(this.t('reject'))}</button>` : ''}
+            <button class="btn-sm" data-preview-app="${this.esc(app.slug)}" data-preview-version="${v.id}">${this.esc(this.t('preview'))}</button>
+            ${editable && this.can('review') ? `<button class="btn-sm" data-edit-version>${this.esc(this.t('edit-version'))}</button>` : ''}
           </div>
-        </div>`).join('') : `<p class="community-hint">${this.esc(this.t('no-versions'))}</p>`}
+          ${editable && this.can('review') ? `
+            <div class="community-form mod-version-edit" hidden>
+              ${v.entry_type ? `
+                <label class="form-field"><span class="form-label">${this.esc(this.t('keira-version'))}</span>
+                  <input data-version-field="keira_version" maxlength="32" value="${this.esc(v.keira_version)}">
+                </label>` : ''}
+              <div class="form-row">
+                <label class="form-field"><span class="form-label">${this.esc(this.t('changelog-uk'))}</span>
+                  <textarea data-version-field="changelog" rows="3">${this.esc(v.changelog || '')}</textarea>
+                </label>
+                <label class="form-field"><span class="form-label">${this.esc(this.t('changelog-en'))}</span>
+                  <textarea data-version-field="changelog_en" rows="3">${this.esc(v.changelog_en || '')}</textarea>
+                </label>
+              </div>
+              <p class="community-hint">${this.esc(this.t('version-files-hint'))}</p>
+              <div class="form-actions">
+                <button class="download-btn" data-save-version>${this.esc(this.t('save'))}</button>
+              </div>
+            </div>` : editable ? '' : `<p class="community-hint">${this.esc(this.t('rejected-mod-hint'))}</p>`}
+        </div>`;
+      }).join('') : `<p class="community-hint">${this.esc(this.t('no-versions'))}</p>`}
       <h4>${this.esc(this.t('item-reports'))}</h4>
       ${reports.items.length ? reports.items.map(r => `
         <div class="community-note">
@@ -2577,6 +3136,20 @@ class CommunityUI {
     panel.querySelectorAll('[data-resolve-report]').forEach(btn => btn.addEventListener('click', async () => {
       if (await run(() => this.request('POST', `/mod/reports/${btn.dataset.resolveReport}/resolve`))) reload();
     }));
+    panel.querySelectorAll('[data-edit-version]').forEach(btn => btn.addEventListener('click', () => {
+      const form = btn.closest('.mod-version').querySelector('.mod-version-edit');
+      form.hidden = !form.hidden;
+    }));
+    panel.querySelectorAll('[data-save-version]').forEach(btn => btn.addEventListener('click', async () => {
+      const box = btn.closest('.mod-version');
+      const body = {};
+      box.querySelectorAll('[data-version-field]').forEach(input => {
+        const value = input.value.trim();
+        body[input.dataset.versionField] = input.dataset.versionField === 'keira_version' ? value : value || null;
+      });
+      if (await run(() => this.request('PATCH', `/mod/versions/${box.dataset.version}`, body))) reload();
+    }));
+    this.bindPreviewButtons(panel);
   }
 
   /** One user: profile, activity, items, reports; note, trusted, sessions, ratings, ban. */
@@ -2633,6 +3206,7 @@ class CommunityUI {
       ${items.length ? `<div class="mod-user-items">${items.map(a => `
         <div class="mod-user-item">
           <button class="btn-sm" data-goto="${this.esc(a.slug)}">${this.esc(a.name[this.app.currentLang] || a.name.uk || a.name.en || a.slug)}</button>
+          <button class="btn-sm" data-preview-app="${this.esc(a.slug)}">${this.esc(this.t('preview'))}</button>
           ${this.statusBadge(a.status)}
           <span class="community-hint">${this.esc(a.kind)} · ${this.esc(this.formatTime(a.created_at))}${a.own ? '' : ` · ${this.esc(this.t('handed-over'))}`}</span>
         </div>`).join('')}</div>` : `<p class="community-hint">${this.esc(this.t('mod-empty'))}</p>`}
@@ -2686,13 +3260,14 @@ class CommunityUI {
     panel.querySelectorAll('[data-goto]').forEach(btn => btn.addEventListener('click', () => {
       this.modSearch = btn.dataset.goto;
       this.modStatus = 'apps';
+      this.modPage = 0;
       this.show('mod');
     }));
+    this.bindPreviewButtons(panel);
   }
 
   renderModApp(a, options) {
     const name = a.name[this.app.currentLang] || a.name.uk || a.name.en || a.slug;
-    const search = [a.slug, name, a.author, a.owner, a.created_by || ''].join(' ').toLowerCase();
     const facts = [
       this.t('versions-count', {n: a.versions}),
       a.pending ? this.t('pending-count', {n: a.pending}) : '',
@@ -2701,7 +3276,7 @@ class CommunityUI {
       `${this.t('created-by')}: ${a.created_by || this.t('created-by-import')}`,
     ].filter(Boolean);
     return `
-      <div class="community-card" data-search="${this.esc(search)}" data-slug="${this.esc(a.slug)}">
+      <div class="community-card" data-slug="${this.esc(a.slug)}">
         <div class="community-card-head">
           <div>
             <h3>${this.esc(name)}</h3>
@@ -2716,6 +3291,7 @@ class CommunityUI {
               <span class="form-label">${this.esc(this.t('owner'))}</span>
               <select data-owner-of="${this.esc(a.slug)}" data-current="${this.esc(a.owner)}">${options}</select>
             </label>
+            <button class="btn-sm" data-preview-app="${this.esc(a.slug)}">${this.esc(this.t('preview'))}</button>
             <button class="btn-sm" data-manage="${this.esc(a.slug)}">${this.esc(this.t('manage'))}</button>
           </div>
         </div>
@@ -2724,7 +3300,6 @@ class CommunityUI {
   }
 
   renderModUser(u) {
-    const search = [u.login, u.name || ''].join(' ').toLowerCase();
     const role = u.system ? this.t('system-account') : this.roleName(u.role);
     // The catalog account and staff cannot be banned (the API refuses too)
     const action = !this.can('users.ban') || u.system || this.isStaffRole(u.role) ? '' : u.role === 'banned' ?
@@ -2734,7 +3309,7 @@ class CommunityUI {
         ` · <a href="https://github.com/${encodeURIComponent(u.login)}" target="_blank" rel="noopener noreferrer">GitHub</a>`;
     const flags = [u.trusted ? this.t('trusted') : '', u.has_note ? this.t('note-badge') : ''].filter(Boolean);
     return `
-      <div class="community-card" data-search="${this.esc(search)}" data-login="${this.esc(u.login)}">
+      <div class="community-card" data-login="${this.esc(u.login)}">
         <div class="community-card-head">
           <div>
             <h3>${this.esc(u.name || u.login)}</h3>
@@ -2744,6 +3319,7 @@ class CommunityUI {
             ${flags.length ? `<div class="community-hint">${this.esc(flags.join(' · '))}</div>` : ''}
           </div>
           <div class="community-actions">
+            <button class="btn-sm" data-preview-user="${this.esc(u.login)}">${this.esc(this.t('preview'))}</button>
             <button class="btn-sm" data-details="${this.esc(u.login)}">${this.esc(this.t('details'))}</button>
             ${action}
           </div>
@@ -2755,7 +3331,9 @@ class CommunityUI {
   renderQueueItem({app, version, previous}) {
     const name = app.name[this.app.currentLang] || app.name.uk || app.name.en || app.slug;
     const canApprove = version.status === 'pending_review';
-    const canReject = version.status !== 'approved';
+    // Rejected and infected ones are decided: their files are gone
+    const canReject = version.status === 'pending_review' || version.status === 'pending_scan';
+    const removed = version.status === 'rejected' || version.status === 'infected';
     return `
       <div class="community-card" data-version="${version.id}" data-owner="${this.esc(app.owner)}" data-slug="${this.esc(app.slug)}" data-author="${this.esc(app.author || '')}">
         <div class="community-card-head">
@@ -2766,8 +3344,10 @@ class CommunityUI {
                 app.unclaimed ? ` · ${this.esc(this.t('unclaimed'))}` : ''}</span>
           </div>
           <div class="community-actions">
+            <button class="btn-sm" data-preview-app="${this.esc(app.slug)}" data-preview-version="${version.id}">${this.esc(this.t('preview'))}</button>
             ${canApprove ? `<button class="download-btn" data-mod="approve">${this.esc(this.t('approve'))}</button>` : ''}
             ${canReject ? `<button class="btn-sm" data-mod="reject">${this.esc(this.t('reject'))}</button>` : ''}
+            ${this.can('items.edit') ? `<button class="btn-sm" data-manage="${this.esc(app.slug)}">${this.esc(this.t('edit-item'))}</button>` : ''}
             ${app.unclaimed ?
                 // Imported apps are owned by the catalog account: banning it
                 // would hide all of them, so the action here is the hand-over
@@ -2779,6 +3359,8 @@ class CommunityUI {
         ${version.scan_detail && version.status !== 'infected' ?
             `<div class="community-hint">${this.esc(this.t('scan-detail'))}: ${this.esc(version.scan_detail)}</div>` : ''}
         ${version.status === 'pending_review' || version.status === 'pending_scan' ? this.renderChanges(version, previous) : ''}
+        ${removed ? `<p class="community-hint">${this.esc(this.t('rejected-mod-hint'))}</p>` : ''}
+        <div class="mod-panel" hidden></div>
       </div>`;
   }
 

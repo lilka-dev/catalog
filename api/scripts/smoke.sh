@@ -94,6 +94,16 @@ call 409 "second verdict ignored" "${scanner[@]}" -X POST "$API/scan/versions/$v
 
 call 200 "moderator queue" "${mod[@]}" "$API/mod/queue"
 [ "$(jq -r '.items | length' "$work/body")" = 1 ] || { echo "FAIL queue length"; exit 1; }
+check "queue counts what waits" 1 "$(jq -r .total "$work/body")"
+call 200 "queue past the last page" "${mod[@]}" "$API/mod/queue?limit=10&offset=10"
+check "an empty page still has the total" "0 1" "$(jq -r '"\(.items | length) \(.total)"' "$work/body")"
+call 403 "version edit is for moderators" "${user[@]}" "${json[@]}" -X PATCH "$API/mod/versions/$version_id" -d '{"changelog":"x"}'
+call 400 "version edit checks the Keira version" "${mod[@]}" "${json[@]}" -X PATCH "$API/mod/versions/$version_id" -d '{"keira_version":"not a version"}'
+call 400 "version edit needs a field" "${mod[@]}" "${json[@]}" -X PATCH "$API/mod/versions/$version_id" -d '{}'
+call 200 "moderator fixes the version text" "${mod[@]}" "${json[@]}" -X PATCH "$API/mod/versions/$version_id" \
+    -d '{"keira_version":"1.0.0","changelog":"First","changelog_en":"First (en)"}'
+check "the fixed text is kept" "1.0.0 First First (en)" \
+    "$(curl -sS "${user[@]}" "$API/apps/smoke-hello" | jq -r '.versions[0] | "\(.keira_version) \(.changelog) \(.changelog_en)"')"
 call 200 "approve" "${mod[@]}" "${json[@]}" -X POST "$API/mod/versions/$version_id/approve" -d '{"note":"ok"}'
 
 call 200 "list (signed in)" "${fan[@]}" "$API/apps?kind=app"
@@ -277,6 +287,9 @@ call 201 "upload a version to reject" "${user[@]}" -X POST "$API/apps/smoke-case
 reject_id=$(jq -r .id "$work/body")
 call 200 "processor clears it" "${scanner[@]}" -X POST "$API/scan/versions/$reject_id" -F result=clean
 call 200 "moderator rejects it" "${mod[@]}" "${json[@]}" -X POST "$API/mod/versions/$reject_id/reject" -d '{"note":"not a case"}'
+call 409 "a rejected version has nothing left to edit" "${mod[@]}" "${json[@]}" -X PATCH "$API/mod/versions/$reject_id" -d '{"changelog":"x"}'
+call 200 "rejected tab, newest first" "${mod[@]}" "$API/mod/queue?status=rejected&limit=1"
+check "rejected tab pages" "1 $reject_id" "$(jq -r '"\(.items | length) \(.items[0].version.id)"' "$work/body")"
 sleep 1
 check "rejected files are deleted" 0 "$(r2_list | grep -c "^$(prefix_of "$reject_id")/" || true)"
 check "a deleted item's files are gone" 0 "$(r2_list | grep -c "^$delete_prefix/" || true)"
